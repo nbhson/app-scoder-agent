@@ -3,6 +3,61 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.8.0] — 2026-11-29
+
+Five upgrades taken straight from real session logs (`~/.scoder/sessions`,
+plan `RUN-QUALITY-UPGRADE.md`): questions about current facts now reach the web,
+"draw a diagram" renders in the terminal instead of littering files into `$HOME`,
+the CLI says so when it starts in the home folder, drifting re-reads of the same
+file are caught by range coverage, and long explore-only runs get one nudge
+before the user reaches for Ctrl+C.
+
+### Added
+
+- **`web_search` tool (`src/tools/web-search.ts`)** — DuckDuckGo HTML/lite parsing
+  (no API key) returning numbered title/URL/snippet lists, marked untrusted. HTTP
+  rides the existing `resolvePinnedAddress` + `pinnedRequest` path, so SSRF
+  IP-pinning and per-hop redirect validation apply unchanged; `SCODER_SEARCH_URL`
+  overrides the endpoint (test mirrors). Registered read-only (parallel-safe,
+  loop-cache, router phase `explore` — the classifier already reserved the name).
+  Session 20261128-135232 is the repro: "feature mới nhất của angular" burned
+  210s grepping `$HOME` and answered from a stale local README because the agent
+  had no way to *find* a URL. The V6 system prompt now hard-rules:
+  latest/newest/version/news questions MUST go through `web_search` →
+  `web_fetch`, never model memory or local files alone.
+- **`explore-stall` guardrail rule** (`exploreNudgeStep`, default 12, rc-configurable):
+  after N consecutive read-only steps with nothing modified, injects **once** per run
+  — "answer from what you have, web_search once, or say what is missing".
+- **`workspaceAdvisory` (`src/cli/workspace-check.ts`)**: starting `tui`/REPL/one-shot/
+  serve with cwd = `$HOME` prints a warning (files land there; use `--workdir`);
+  a directory without any project marker gets a one-line info. The system prompt's
+  Environment block carries the same HOME note so the model asks instead of
+  silently scanning `Library/Application Scripts`.
+
+### Changed
+
+- **Diagram deliverable rule (V6 prompt)**: "vẽ/draw a chart" means a ```mermaid
+  fence inline in the reply — the TUI renders it — and creating `.mmd`/`.png` files
+  is forbidden unless the user explicitly asks for files (20261126-204906: three
+  consecutive SIGINT'd runs over charts dumped into `$HOME`).
+- **`read_file` dedupe is range-aware** (`src/agent/loop-cache.ts` + executor): a
+  slice fully contained in an earlier read is served from that read with
+  `[OVERLAPPING READ…]` (no execution, no re-tokenised file body); a partially
+  overlapping read still executes but comes back annotated `[OVERLAP: lines …
+  already read at step …]`. EOF reads record open-ended ranges. Same-file
+  `read → re-read with offset 1–58 after 1–92` from 20261128-135232 is now free.
+- **SIGINT summaries read as user actions, not agent failures**:
+  `Agent stopped: interrupted by user (SIGINT). Best available answer…` →
+  `Run interrupted by user — best answer so far: …` (exit code and `success:false`
+  unchanged; max-steps wording kept).
+- `web_fetch` tool description points at `web_search` for discovery
+  (it previously told the model "you need a search engine" and offered no way out).
+
+### Fixed
+
+- **README headline said "Current version: 0.9.7"** while package.json shipped
+  1.7.0 — now tracks the release.
+
 ## [1.7.0] — 2026-11-27
 
 Runs can no longer end with the session's stale greeting, an echo of an earlier
