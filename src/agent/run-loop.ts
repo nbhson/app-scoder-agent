@@ -407,6 +407,7 @@ export async function runAgentLoop(
         if (staleRetry && a.kind === "finish" && a.success) continue;
         if (a.kind === "inject") {
           if (d.rule === "wrap-up") runtime.guardrails.markWrapUpInjected(); // chỉ inject một lần / run
+          if (d.rule === "explore-stall") runtime.guardrails.markExploreNudgeInjected(); // U5: nhắc một lần / run
           if (d.rule === "doom-loop") runtime.guardrails.markLoopIntervention(); // lần lặp sau ⇒ finish
           if (d.rule === "no-new-information") runtime.guardrails.markNoInfoIntervention();
           if (d.rule === "stale-answer") runtime.guardrails.markDegenerateIntervention(); // lần sau ⇒ fail
@@ -537,8 +538,14 @@ export async function runAgentLoop(
     // Đừng trả về mỗi "Agent stopped": người dùng và agent cha vẫn cần những gì
     // run đã tìm được. Kèm câu trả lời thật gần nhất nếu history có.
     const rescued = lastSubstantiveAnswer(runtime.messages);
+    // U5: "Agent stopped" dễ bị hiểu thành agent lỗi — đây là user chủ động dừng,
+    // câu trả lời tốt nhất vẫn còn nguyên. Đường max-steps giữ wording cũ.
     const stopSummary = rescued
-      ? `Agent stopped: ${reason}. Best available answer from the run:\n\n${rescued}`
-      : `Agent stopped: ${reason}`;
+      ? runtime.aborted
+        ? `Run interrupted by user — best answer so far:\n\n${rescued}`
+        : `Agent stopped: ${reason}. Best available answer from the run:\n\n${rescued}`
+      : runtime.aborted
+        ? "Run interrupted by user — no complete answer yet."
+        : `Agent stopped: ${reason}`;
     return runtime.finish(false, steps, buildCmd, stopSummary);
   }

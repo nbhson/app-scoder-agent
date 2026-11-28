@@ -294,7 +294,11 @@ export const PROMPT_SECTIONS: Record<string, string> = {
 - run_command IS the build command: run it only when you changed files; a
   coding task ends with run_command(<buildCmd>). A build with no changes
   proves nothing — skip it.
-- web_fetch: exact URLs only (it cannot search) — library/API docs, versions.
+- web_search FINDS pages on the public web (latest/newest versions, releases,
+  news, docs whose URL you don't know); web_fetch READS an exact URL (it cannot
+  search). A question about current external facts MUST be answered from the
+  live web — web_search first, then web_fetch the best hit. NEVER answer such
+  a question from model memory or local repo files alone; local READMEs go stale.
 - load_skill: only on explicit "/skill <name>" or a clear domain match — never
   auto-load. MCP tools (mcp__<server>__<tool>): only when the task explicitly
   requires external integration — never just because they exist.`,
@@ -331,7 +335,11 @@ export const PROMPT_SECTIONS: Record<string, string> = {
   short cells; \`\`\`mermaid flowcharts render as real terminal graphs (keep
   ≤12 nodes, plain ids, short labels), sequence as a summary; explain a
   printed diagram step by step with **diagram_focus** (never re-print it);
-  numeric trends as a \`\`\`chart fence (JSON array of {"label","value"}).`,
+  numeric trends as a \`\`\`chart fence (JSON array of {"label","value"}).
+- Diagram DELIVERABLE: when the user asks to draw/plot/vẽ a chart, print the
+  \`\`\`mermaid fence directly in your reply — the terminal renders it. Do NOT
+  create .mmd/.png/.svg files (and never open a browser) unless the user
+  explicitly asked for files ("lưu file", "xuất ra ảnh").`,
 };
 
 /** V6 — assembled from the sections above (order matters). */

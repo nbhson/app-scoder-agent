@@ -2,7 +2,8 @@
 
 **Responsibility:** argv parsing (`args.ts`), one-shot mode (`run-once.ts`),
 classic REPL (`repl.ts`), first-run wizard (`init.ts`), `mcp` subcommand
-(`mcp-command.ts`), composition root (`main.ts`).
+(`mcp-command.ts`), workspace sanity check (`workspace-check.ts`), composition
+root (`main.ts`).
 
 **Entry:** `../index.ts` facade (shebang + entry guard + re-exports
 `parseArgs`/`runInit` for tests).

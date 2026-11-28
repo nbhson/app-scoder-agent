@@ -92,5 +92,6 @@ export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
   "load_skill",
   "repo_map",
   "web_fetch",
+  "web_search",
   "diagram_focus",
 ]);

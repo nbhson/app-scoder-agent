@@ -4,6 +4,7 @@
  * độc lập. Trước đây logic này rải trong agent.ts (~50 dòng).
  */
 import { spawnSync } from "node:child_process";
+import os from "node:os";
 import { formatSkillIndex, type Skill } from "./skills.js";
 import { subagentDefs, type AgentDef } from "./agents.js";
 import type { AgentConfig } from "../config/config.js";
@@ -26,7 +27,10 @@ export function buildEnvInfo(workdir: string): string {
   } catch {
     /* git unavailable */
   }
-  const info = `Environment: ${process.platform} · node ${process.version}${git} · today ${today}`;
+  const info =
+    `Environment: ${process.platform} · node ${process.version}${git} · today ${today}` +
+    // U3: model cần biết nó đang ở HOME để không lục/ghi thư mục cá nhân im lặng.
+    (workdir === os.homedir() ? "\n(NOTE: the working directory is the user's HOME folder, not a project. For project tasks ask which directory to work in; never write output files here unless the user explicitly asked.)" : "");
   envInfoCache.set(cacheKey, info);
   return info;
 }

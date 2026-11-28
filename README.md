@@ -1,6 +1,6 @@
 # scoder — Autonomous Coding Agent CLI
 
-**Current version: 0.9.7**
+**Current version: 1.8.0**
 
 [![CI](https://github.com/nbhson/app-scoder-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/nbhson/app-scoder-agent/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -79,15 +79,16 @@ You (task) → LLM plans → Tools execute code → Build runs → Success? → 
 | `list_files` | Recursive directory listing |
 | `run_command` | Execute any shell command (subject to permission policy) |
 | `web_fetch` | Fetch a public HTTP(S) URL → readable text (HTML→text, JSON pretty-printed) |
+| `web_search` | Search the public web (DuckDuckGo, no API key) → titles + URLs + snippets; feed the best hit into `web_fetch` |
 | `write_todos` | Live plan for multi-step tasks (checkbox list, kept current) |
 | `load_skill` | Load a SKILL.md into context when the task matches its description |
 | `mcp__<server>__<tool>` | Tools from configured MCP servers (routed transparently) |
 
 File writes (`write_file` / `edit_file`) are symlink-safe: paths are resolved via `realpath` and cannot escape the working directory, even through a malicious symlink. `read_file` refuses files larger than 2MB with guidance to use `grep`/`head`/`tail`.
 
-### Web access (`web_fetch`)
+### Web access (`web_search` + `web_fetch`)
 
-The agent can read the internet through the built-in `web_fetch` tool — it fetches exact URLs (it cannot search) and returns readable plain text: HTML is converted to text (scripts/styles stripped, entities decoded, title extracted), JSON is pretty-printed, binary content is refused. SSRF is closed at the socket level: DNS is resolved once, every returned address is validated, and the connection is then **pinned to that audited IP** — a hostile nameserver rotating records after the check (DNS rebinding) can no longer redirect the request to `127.0.0.1` or cloud metadata (`169.254.169.254`). The system prompt instructs the agent *when to fetch* (external/API docs, URLs in error messages, current versions, changelogs) and when not to (answer available locally).
+`web_search` finds pages (DuckDuckGo HTML endpoint, no API key): it returns ranked titles, URLs and snippets, marked as untrusted third-party text. The system prompt routes any question about **current external facts** — latest versions, releases, news, docs whose URL is unknown — through search first, so the agent stops answering "what's new in Angular?" from stale local READMEs. `web_fetch` then reads an exact URL and returns readable plain text: HTML is converted to text (scripts/styles stripped, entities decoded, title extracted), JSON is pretty-printed, binary content is refused. SSRF is closed at the socket level for **both** tools: DNS is resolved once, every returned address is validated, and the connection is then **pinned to that audited IP** — a hostile nameserver rotating records after the check (DNS rebinding) can no longer redirect the request to `127.0.0.1` or cloud metadata (`169.254.169.254`). Set `SCODER_SEARCH_URL` to point search at a mirror/self-hosted engine.
 
 Safety defaults:
 
@@ -113,7 +114,8 @@ Safety defaults:
 | `SCODER_STREAM` | `1` | `0` to disable streaming LLM output |
 | `SCODER_RETRY_LADDER_MS` | `10000,30000,60000,180000,300000,600000` | Comma-separated escalating retry waits for transient LLM failures |
 | `SCODER_SERVER_TOKEN` | auto-generated | `scoder serve` only: bearer token every request must send (auth is never optional) |
-| `SCODER_WEB_ALLOW_PRIVATE` | — | Set to `1` to let `web_fetch` reach localhost/private addresses (local dev) |
+| `SCODER_WEB_ALLOW_PRIVATE` | — | Set to `1` to let `web_fetch`/`web_search` reach localhost/private addresses (local dev) |
+| `SCODER_SEARCH_URL` | DuckDuckGo HTML | `web_search` endpoint override (mirror/self-host); http(s) only |
 | `SCODER_TRUST_PROJECT` | — | Set to `1` to accept the current directory's project config for this run (CI/scripts) |
 | `SCODER_NO_APIKEY_WARNING` | — | Set to `1` to suppress the apiKey-in-rc warning |
 
@@ -334,12 +336,13 @@ The autonomous loop is wrapped by a configurable rule engine (`src/agent/guardra
 | `continue-nudge` | Nudges plain-text answers back to work (no build demand when no files changed — suggests the `<<CHAT_DONE>>` exit instead); an announced intention without a tool call ("I'll look that up…") is nudged to act, never accepted as an answer |
 | `doom-loop` | Intervenes on repeated tool calls — identical consecutive batches, a cyclic pattern (period 2–4), or the same read-only call scattered through the run; ends the run with the last answer if it continues |
 | `no-new-information` | Ends runs that keep gathering the **same content** through different calls (URL counting `/page-2`, `/page-3`…): under 15% unseen output lines for N consecutive steps |
+| `explore-stall` | After N (default 12) consecutive read-only steps with nothing modified, injects once: answer now / web_search once / state what's missing |
 | `build-stop` | Ends the run when the exact build command succeeds; re-verifies on failure |
 | `history-trim` | Char-budget history trimming with whole-turn drops + old-tool-result pruning |
 
-Thresholds are configurable via `GuardrailOptions` (`textOnlyStreakLimit`, `doomLoopRepeats`, `wrapUpStepsBeforeEnd`) without touching the loop, and custom rules can be added via `GuardrailEngine.register()`.
+Thresholds are configurable via `GuardrailOptions` (`textOnlyStreakLimit`, `doomLoopRepeats`, `wrapUpStepsBeforeEnd`, `exploreNudgeStep`) without touching the loop, and custom rules can be added via `GuardrailEngine.register()`.
 
-Alongside the rules, read-only tool calls are deduplicated per run (`src/agent/loop-cache.ts`): repeating `read_file`/`grep`/`web_fetch` with the same normalized arguments replays the cached result instead of executing again, and the cache is dropped by any mutating tool. See `docs/guardrails.md`.
+Alongside the rules, read-only tool calls are deduplicated per run (`src/agent/loop-cache.ts`): repeating `read_file`/`grep`/`web_fetch` with the same normalized arguments replays the cached result instead of executing again; `read_file` additionally tracks **line ranges per file** — a slice already contained in an earlier read is served from cache (`[OVERLAPPING READ…]`), a partially overlapping one comes back with an `[OVERLAP…]` note — and the cache is dropped by any mutating tool. See `docs/guardrails.md`.
 
 ## Usage & cost metrics
 

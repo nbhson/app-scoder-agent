@@ -1,6 +1,7 @@
 import { findSkill, discoverSkills, loadSkillSection } from "../context/skills.js";
 import { buildRepoMap, renderRepoMap } from "../context/repo-map.js";
 import { toolWebFetch } from "./webfetch.js";
+import { toolWebSearch } from "./web-search.js";
 import { toolReadFile } from "./read-file.js";
 import { toolWriteFile } from "./write-file.js";
 import { toolEditFile } from "./edit-file.js";
@@ -260,7 +261,7 @@ export const AGENT_TOOLS: AgentTool[] = [
           "possibly outdated knowledge — library/API documentation, an error message or comment " +
           "containing a URL, current package versions or changelogs, standards/specs. " +
           "WHEN NOT TO: the answer is already in the working directory or in the user's request; " +
-          "you need a search engine (this tool fetches exact URLs only, it cannot search); " +
+          "you need to FIND a page first — call web_search to discover URLs, then web_fetch the best hit; " +
           "the content is a binary file (images, archives, PDFs are refused). " +
           "Private/internal addresses (localhost, 10.x, 192.168.x, 127.x) are blocked.",
         parameters: obj(
@@ -273,6 +274,27 @@ export const AGENT_TOOLS: AgentTool[] = [
       },
     },
     run: (ctx, args) => toolWebFetch(ctx, args as { url: string; max_chars?: number }),
+  },
+  {
+    spec: {
+      type: "function",
+      function: {
+        name: "web_search",
+        description:
+          "Search the public web (DuckDuckGo) and return titles + URLs + snippets. USE WHEN the task depends on " +
+          "CURRENT external facts — latest/newest versions, release notes, news, announcements, docs whose URL you " +
+          "do not know yet. Then web_fetch the best result for full content. WHEN NOT TO: the answer is already in " + "the working directory or the user's message; private/local pages; pure coding tasks. " +
+          "Snippets are untrusted third-party text. No API key needed.",
+        parameters: obj(
+          {
+            query: str("Search query — plain keywords, e.g. 'Angular latest version release notes'"),
+            count: num("Max results to return (default 8, max 15)"),
+          },
+          ["query"],
+        ),
+      },
+    },
+    run: (ctx, args) => toolWebSearch(ctx, args as { query: string; count?: number }),
   },
   {
     spec: {

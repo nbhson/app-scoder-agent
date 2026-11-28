@@ -84,6 +84,7 @@ async function replayRun(run) {
       fired.push({ step: stepNo, rule: d.rule, kind: d.action.kind, reason: d.reason });
       if (d.action.kind === "inject" && d.rule === "doom-loop") eng.markLoopIntervention();
       if (d.action.kind === "inject" && d.rule === "no-new-information") eng.markNoInfoIntervention();
+      if (d.action.kind === "inject" && d.rule === "explore-stall") eng.markExploreNudgeInjected();
       if (d.action.kind === "finish") {
         const chatTurn = d.rule === "continue-nudge" && /chat turn/.test(d.reason);
         if (!chatTurn) {
@@ -121,7 +122,7 @@ for (const name of readdirSync(SESSIONS).sort().reverse()) {
 }
 
 for (const r of rows) {
-  const loop = r.fired.filter((x) => ["doom-loop", "no-new-information", "error-loop", "token-no-progress"].includes(x.rule));
+  const loop = r.fired.filter((x) => ["doom-loop", "no-new-information", "error-loop", "token-no-progress", "explore-stall"].includes(x.rule));
   const tag = r.stopped ? `CẮT DỪNG ở step ${r.stopped.step} vì ${r.stopped.rule}` : `không cắt (${r.steps} steps)`;
   console.log(`\n${r.session}  [${r.steps} steps]  task: ${JSON.stringify(r.task)}\n  ${tag}`);
   for (const x of (verbose ? loop : loop.slice(0, 4))) {

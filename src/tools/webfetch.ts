@@ -214,7 +214,7 @@ export function pinnedRequest(current: URL, pinned: PinnedAddress, signal: Abort
 }
 
 /** Decode the HTML entities that actually appear in practice. */
-function decodeEntities(s: string): string {
+export function decodeEntities(s: string): string {
   const named: Record<string, string> = {
     amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—",
     hellip: "…", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", copy: "©", reg: "®",

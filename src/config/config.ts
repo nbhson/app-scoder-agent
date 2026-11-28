@@ -42,7 +42,7 @@ export interface AgentConfig {
   /** Max autonomous loop iterations before giving up */
   maxSteps: number;
   /** Guardrail thresholds (doom-loop, text-only streak, wrap-up timing, G6 token budget) */
-  guardrails?: { textOnlyStreakLimit?: number; doomLoopRepeats?: number; wrapUpStepsBeforeEnd?: number; tokenBudget?: number };
+  guardrails?: { textOnlyStreakLimit?: number; doomLoopRepeats?: number; wrapUpStepsBeforeEnd?: number; tokenBudget?: number; exploreNudgeStep?: number };
   /**
    * v2 event schema: name of the primary agent driving this session
    * (e.g. "build" | "plan" | "review"). Logged into run_start.agent so the
@@ -237,7 +237,7 @@ interface RcFile {
   /** Max steps before wrap-up reminder injection. */
   wrapUpStepsBeforeEnd?: number;
   /** Guardrail thresholds override (rc: "guardrails": {...}). */
-  guardrails?: { textOnlyStreakLimit?: number; doomLoopRepeats?: number; wrapUpStepsBeforeEnd?: number; tokenBudget?: number };
+  guardrails?: { textOnlyStreakLimit?: number; doomLoopRepeats?: number; wrapUpStepsBeforeEnd?: number; tokenBudget?: number; exploreNudgeStep?: number };
   mcpServers?: Record<string, import("../mcp/types.js").McpServerConfig>;
   permissions?: {
     mode?: string;

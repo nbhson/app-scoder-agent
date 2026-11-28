@@ -13,6 +13,7 @@ The Guardrail Engine wraps the autonomous loop with safety and progress rules. E
 | `text-only-streak` | End after N consecutive tool-less steps |
 | `continue-nudge` | Nudge plain-text answers back to work — never demands a build when no files changed; instead suggests the `<<CHAT_DONE>>` exit for pure Q&A. An **announced intention without a tool call** ("Tôi sẽ tìm…") is nudged to act, never treated as a finished chat turn |
 | `doom-loop` | Intervene on repeated tool calls — see [Loop breaker](#loop-breaker-doom-loop--read-cache) |
+| `explore-stall` | After N consecutive read-only steps with nothing modified (default 12), inject **once**: deliver the answer from what you have, `web_search` once, or state what is missing |
 | `no-new-information` | Intervene when tool **outputs** stop teaching the agent anything (<15% new lines for N consecutive steps) — catches the URL-counting loop that never repeats a call signature |
 | `error-loop` | Force strategy change after N same tool+error repeats |
 | `token-no-progress` | End run after N near-empty LLM responses |
@@ -30,6 +31,7 @@ Via `.scoderrc.json`:
     "textOnlyStreakLimit": 2,
     "doomLoopRepeats": 2,
     "wrapUpStepsBeforeEnd": 2,
+    "exploreNudgeStep": 12,
     "tokenBudget": 500000
   }
 }
@@ -100,7 +102,14 @@ Second layer (`src/agent/loop-cache.ts`): a read-only tool called again with the
 same normalized arguments is **not executed** — the run replays the cached result
 prefixed with `[DUPLICATE CALL … already ran at step N]`. The cache is per run, holds
 only successful results, caps at 64 entries (FIFO) and is dropped entirely as soon as
-any mutating tool runs, because the world changed.
+any mutating tool runs, because the world changed. `read_file` gets a range-aware
+upgrade: the cache tracks which **line ranges** of each file the run has actually
+received, so a slice fully contained in an earlier read is served from that read
+(`[OVERLAPPING READ …]`, no execution — a model that re-reads lines 1–58 after reading
+1–92 of the same file costs nothing) and a partially overlapping read executes but is
+answered with an `[OVERLAP: lines … already read at step …]` note so the model stops
+walking the same file with drifting offsets. EOF reads are recorded as open-ended
+ranges; any mutating tool clears the whole map.
 
 Third layer (`no-new-information`): the dangerous local-model loop does **not** repeat
 call signatures — it counts them (`/angular-22-1`, `-2`, … `/what-new/angular-22-39`),

@@ -11,6 +11,7 @@ import * as ui from "../io/terminal.js";
 import { parseArgs, HELP, type CliArgs } from "./args.js";
 import { runInit } from "./init.js";
 import { runMcpCommand } from "./mcp-command.js";
+import { workspaceAdvisory } from "./workspace-check.js";
 
 // Single source of truth: read version from package.json (see src/version.ts).
 const VERSION = getPackageVersion();
@@ -22,8 +23,14 @@ process.on("unhandledRejection", (reason) => {
   ui.warn(`background error (ignored): ${msg.slice(0, 200)}`);
 });
 
-async function main(): Promise<void> {
-  let args: CliArgs;
+/** U3: in cảnh báo workspace (home / không có project marker) trên các đường chạy agent. */
+function printWorkspaceAdvisory(workdir: string): void {
+  const a = workspaceAdvisory(workdir);
+  if (a.level === "home") ui.warn(`workspace: ${a.message}`);
+  else if (a.level === "no-project") ui.info(`workspace: ${a.message}`);
+}
+
+async function main(): Promise<void> {  let args: CliArgs;
   try {
     args = parseArgs(process.argv.slice(2));
   } catch (err) {
@@ -212,12 +219,14 @@ async function main(): Promise<void> {
     if (!process.stdin.isTTY || !process.stdout.isTTY) {
       ui.warn("TUI requires an interactive terminal (TTY) — falling back to the classic REPL.");
       const { repl } = await import("./repl.js");
+      printWorkspaceAdvisory(cfg.workdir);
       await repl(cfg);
       return;
     }
     if (!cfg.apiKey) {
       ui.warn("No API key configured — tasks will fail until SCODER_API_KEY (or OPENAI_API_KEY) is set.");
     }
+    printWorkspaceAdvisory(cfg.workdir);
     const { runTui } = await import("../tui/app.js");
     await runTui(cfg, args.task);
     return;
@@ -228,6 +237,7 @@ async function main(): Promise<void> {
     if (!cfg.apiKey) {
       ui.warn("No API key configured — runs will fail until SCODER_API_KEY (or OPENAI_API_KEY) is set.");
     }
+    printWorkspaceAdvisory(cfg.workdir);
     const srv = await startServer(cfg, { host: args.serveHost, port: args.servePort });
     // P0-serve: authentication is never optional. The token is
     // SCODER_SERVER_TOKEN or, when unset, freshly generated and shown here
@@ -257,11 +267,13 @@ async function main(): Promise<void> {
   }
 
   if (args.task) {
+    printWorkspaceAdvisory(cfg.workdir);
     const { runOnce } = await import("./run-once.js");
     const code = await runOnce(cfg, args.task);
     process.exit(code);
   }
 
+  printWorkspaceAdvisory(cfg.workdir);
   const { repl } = await import("./repl.js");
   await repl(cfg);
 }

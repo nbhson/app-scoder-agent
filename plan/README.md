@@ -1,6 +1,18 @@
 # Plan — app-coding-agent
 
-> Kế hoạch nâng cấp chuẩn enterprise — cập nhật: 31/10/2026 (UX session #3)
+> Kế hoạch nâng cấp chuẩn enterprise — cập nhật: 29/11/2026 (RUN-QUALITY-UPGRADE)
+
+## Phiên 29/11/2026 — RUN-QUALITY-UPGRADE (v1.8.0) — ĐÃ LAND
+
+Xuất phát từ phân tích ~25 session thật trong `~/.scoder/sessions` (xem
+`plan/RUN-QUALITY-UPGRADE.md` §0): U1 tool `web_search` + bắt buộc ra web cho câu
+hỏi thời sự · U2 diagram in inline, cấm tạo file rác khi user nói "vẽ" · U3 cảnh báo
+cwd = $HOME (CLI + Environment block) · U4 dedupe `read_file` theo range dòng
+(OVERLAPPING READ / OVERLAP note) · U5 guardrail `explore-stall` (12 bước đọc liên
+tiếp → nhắc 1 lần) + nhãn SIGINT "Run interrupted by user — best answer so far".
+Gate: 1566/1566 unit, e2e + MCP smoke xanh, eval 17/17, lint 43 warnings (đúng budget),
+typecheck/layers/docs:check sạch. Test mới: web-search, loop-cache-read (unit +
+integration Agent), workspace-check, explore-stall.
 
 ## Tổng quan
 

@@ -13,7 +13,8 @@
 | `SCODER_STREAM` | `1` | `0` to disable streaming |
 | `SCODER_RETRY_LADDER_MS` | `10000,30000,60000,180000,300000,600000` | Escalating retry waits (ms) for transient LLM failures |
 | `SCODER_SERVER_TOKEN` | auto-generated | `scoder serve` bearer token (auth is mandatory) |
-| `SCODER_WEB_ALLOW_PRIVATE` | — | `1` to allow localhost/private in web_fetch |
+| `SCODER_WEB_ALLOW_PRIVATE` | — | `1` to allow localhost/private in web_fetch/web_search |
+| `SCODER_SEARCH_URL` | DuckDuckGo HTML | `web_search` endpoint override (mirror/self-host) |
 | `SCODER_TRUST_PROJECT` | — | `1` = accept this directory's project config for one run (see Project Config Trust) |
 | `SCODER_NO_APIKEY_WARNING` | — | `1` to suppress apiKey-in-rc warning |
 | `SCODER_AGENT` | — | Primary agent name (build/plan/review/custom) |

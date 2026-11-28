@@ -28,7 +28,8 @@
   "guardrails": {
     "textOnlyStreakLimit": 2,
     "doomLoopRepeats": 2,
-    "wrapUpStepsBeforeEnd": 2
+    "wrapUpStepsBeforeEnd": 2,
+    "exploreNudgeStep": 12
   },
 
   "compaction": {

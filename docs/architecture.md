@@ -66,7 +66,7 @@ No prompt, event, tool schema, CLI, or permission contract is changed by these m
 | `agent/verification.ts` | Build/test/typecheck/lint verification |
 | `agent/guardrails.ts` | Guardrail Engine: doom-loop (streak/cycle/scattered), no-new-information, text-only streak, wrap-up |
 | `agent/tool-signature.ts` | Normalized tool-call/batch signatures + the read-only tool contract |
-| `agent/loop-cache.ts` | Per-run read-tool cache — duplicate calls replay instead of re-execute |
+| `agent/loop-cache.ts` | Per-run read-tool cache — duplicate calls replay instead of re-execute; `read_file` tracks covered line ranges |
 | `agent/types.ts` | Public Agent contracts + event schema |
 | `llm/llm.ts` | OpenAI-compatible LLM client (chat, streaming) |
 | `llm/provider-anthropic.ts` | Native Anthropic Messages API + SSE streaming |

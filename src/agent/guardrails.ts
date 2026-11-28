@@ -138,6 +138,10 @@ interface TrackerState {
   lastFilesModified: boolean;
   /** Wrap-up reminder đã được inject trong run này chưa. */
   wrapUpInjected: boolean;
+  /** U5: số bước liên tiếp chỉ-tool-đọc, chưa sửa file (reset khi có action khác). */
+  readOnlyRunSteps: number;
+  /** U5: explore-stall đã nhắc lần nào trong run chưa (chỉ inject một lần). */
+  exploreNudgeInjected: boolean;
   /** Số lần stale-answer đã can thiệp trong run (mỗi lần một bậc: nhắc → fail). */
   degenerateInterventions: number;
   /** Signature "tool+error" gần nhất — error-loop tracking (H-12). */
@@ -166,6 +170,8 @@ function freshTracker(): TrackerState {
     noInfoInterventions: 0,
     lastFilesModified: false,
     wrapUpInjected: false,
+    readOnlyRunSteps: 0,
+    exploreNudgeInjected: false,
     toolErrorSig: "",
     toolErrorRepeat: 0,
     lowTokenStreak: 0,
@@ -191,12 +197,18 @@ export interface GuardrailOptions {
   wrapUpStepsBeforeEnd: number;
   /** G6: tổng token (in+out) tối đa mỗi run — bỏ qua khi không set. */
   tokenBudget?: number;
+  /**
+   * U5: số bước liên tiếp CHỈ dùng tool đọc mà chưa trả lời/chưa sửa file kể từ
+   * đầu run → inject nhắc dừng khám phá một lần. 0 = tắt.
+   */
+  exploreNudgeStep: number;
 }
 
 export const DEFAULT_GUARDRAIL_OPTIONS: GuardrailOptions = {
   textOnlyStreakLimit: 2,
   doomLoopRepeats: 2,
   wrapUpStepsBeforeEnd: 2,
+  exploreNudgeStep: 12,
 };
 
 // ── Rule ────────────────────────────────────────────────────────────────────
@@ -660,9 +672,42 @@ export function doomLoopRule(opts: GuardrailOptions): GuardrailRule {
   };
 }
 
+/**
+ * U5 (plan/RUN-QUALITY-UPGRADE): chạy 11 bước đọc/grep local, 210 giây không ra
+ * câu trả lời cho câu hỏi thời sự (log 20261128-135232); run 19 phút user phải
+ * SIGINT (log 20261127-232615). Sau N bước liên tiếp chỉ dùng tool đọc mà chưa
+ * sửa gì, nhắc MỘT lần: chốt câu trả lời từ dữ liệu đã có, hoặc dùng web_search
+ * một lần rồi trả lời, hoặc nói rõ đang thiếu gì.
+ */
+export function exploreStallRule(opts: GuardrailOptions): GuardrailRule {
+  return {
+    name: "explore-stall",
+    description:
+      opts.exploreNudgeStep > 0
+        ? `inject once after ${opts.exploreNudgeStep} consecutive read-only steps with nothing modified`
+        : "disabled (exploreNudgeStep=0)",
+    evaluate(ctx) {
+      const t = ctx as GuardrailContext & TrackerState;
+      if (!opts.exploreNudgeStep || t.exploreNudgeInjected || ctx.filesModified) return null;
+      if (t.readOnlyRunSteps < opts.exploreNudgeStep) return null;
+      return {
+        action: {
+          kind: "inject",
+          reminder:
+            `<system-reminder>You have spent ${t.readOnlyRunSteps} consecutive steps only reading/searching — ` +
+            `no answer delivered, nothing changed. STOP exploring. Write the final answer NOW from what you ` +
+            `already know; if the task needs current external facts, call web_search once and web_fetch at ` +
+            `most one result, then answer. If you genuinely cannot answer, say exactly what is missing — ` +
+            `do not open another local file.</system-reminder>`,
+        },
+        reason: `${t.readOnlyRunSteps} consecutive read-only steps without modifying anything`,
+      };
+    },
+  };
+}
+
 /** Chu kỳ dài nhất mà detector đi tìm (A→B→C→A→B→C = period 3). */
-const CYCLE_MAX_PERIOD = 4;
-/** Chu kỳ tối thiểu để xét cycle — period 1 đã thuộc detector streak. */
+const CYCLE_MAX_PERIOD = 4;/** Chu kỳ tối thiểu để xét cycle — period 1 đã thuộc detector streak. */
 const CYCLE_MIN_PERIOD = 2;
 
 /**
@@ -887,6 +932,7 @@ export function defaultGuardrailRules(opts: GuardrailOptions = DEFAULT_GUARDRAIL
     textOnlyStreakRule(opts),
     continueNudgeRule,
     doomLoopRule(opts),
+    exploreStallRule(opts),
     noNewInformationRule(opts),
     errorLoopRule(opts),
     tokenNoProgressRule(opts),
@@ -928,6 +974,11 @@ export class GuardrailEngine {
   /** Wrap-up reminder vừa được apply — chỉ inject một lần mỗi run. */
   markWrapUpInjected(): void {
     this.tracker.wrapUpInjected = true;
+  }
+
+  /** Explore-stall reminder vừa inject — không nhắc lần hai trong cùng run. */
+  markExploreNudgeInjected(): void {
+    this.tracker.exploreNudgeInjected = true;
   }
 
   /**
@@ -1005,6 +1056,9 @@ export class GuardrailEngine {
       // tích luỹ cả run (scattered/cycle) — loop thật của model local đan xen
       // nhiều tool khác nhau nên chỉ so liên tiếp là không đủ.
       const calls = ctx.message?.tool_calls ?? [];
+      // U5: chuỗi bước chỉ-tool-đọc (read-only, chưa sửa file) — explore-stall đếm từ đây.
+      const allReadOnly = calls.length > 0 && calls.every((c) => READ_ONLY_TOOLS.has(c.name));
+      t.readOnlyRunSteps = allReadOnly && !ctx.filesModified ? t.readOnlyRunSteps + 1 : 0;
       const callSig = batchSignature(calls);
       t.sigRepeat = callSig === t.lastCallSig ? t.sigRepeat + 1 : 0;
       t.lastCallSig = callSig;
@@ -1028,6 +1082,7 @@ export class GuardrailEngine {
       trackInformation(t, ctx, calls);
     } else {
       t.textOnlyStreak++;
+      t.readOnlyRunSteps = 0; // bước text-only = model đang trả lời, chuỗi khám phá đứt
     }
     // Error-loop (H-12): signature tool+error từ kết quả bước này.
     const errSig = (ctx.message?.tool_calls ?? [])
