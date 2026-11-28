@@ -243,6 +243,7 @@ tab bar shows `⤳` next to `router` while a RouterRuntime is active.
 |-----|--------|
 | `Enter` | Send message |
 | `Shift+Enter` | Insert a newline (multi-line input; `Enter` on the last line sends) |
+| Paste (`⌘V` / middle-click) | Inserts the **full text, all lines kept** — a pasted newline never sends the message (the TUI enables bracketed paste; on legacy terminals a multi-line chunk also stays in the buffer) |
 | `Shift+Tab` | Cycle primary agent build→plan→review (dispatches `/agent`; idle-only, resets the conversation) |
 | `Shift+P` | Cycle permission mode auto→ask→readonly (dispatches `/permission`; only when the input is empty — otherwise it types a capital `P`) |
 | `Up`/`Down` | Recall message history |

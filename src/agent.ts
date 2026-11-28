@@ -93,6 +93,14 @@ export type { AgentEvent, AgentRunResult, ResolvedPrimary, UsageTotals, Verifica
  */
 export const WARMUP_IDLE_REFRESH_MS = 240_000;
 
+/**
+ * Tốc độ prefill ước lượng cho tới khi CÓ SỐ ĐO THẬT (warmupTokPerSec): đo trên
+ * máy cá nhân 20–60k token hết 30–120s → ~500 tok/s. Cycle warm-up đầu dùng nó
+ * để thanh progress bò theo giây thật; các cycle sau dùng tok/s ĐO ĐƯỢC từ
+ * response trước (prompt_tokens / request-time).
+ */
+export const WARMUP_DEFAULT_TOK_PER_SEC = 500;
+
 export class Agent {
   /** v2 event schema: stable id for the run — links agent_start/agent_end. */
   readonly id = randomUUID();
@@ -181,6 +189,12 @@ export class Agent {
   private warmupIdleTimer: ReturnType<typeof setTimeout> | null = null;
   /** True nếu frontend này THỰC sự dùng warm-up (REPL/TUI) — serve/run-once không heartbeat. */
   private warmupUsed = false;
+  /**
+   * Progress THẬT: throughput prefill ĐO ĐƯỢC (tok/s) từ request warm-up gần
+   * nhất (usage.prompt_tokens / thời gian request) — dùng hiệu chỉnh đường
+   * cong % cho các cycle sau thay vì đoán.
+   */
+  private warmupTokPerSec: number | null = null;
   /** Test knob: thu ngắn nhịp heartbeat (default WARMUP_IDLE_REFRESH_MS). */
   warmupIdleRefreshMs = WARMUP_IDLE_REFRESH_MS;
   /** v2: ask_user plumbing (frontends register handlers; serve → not-interactive). */
@@ -1029,7 +1043,7 @@ export class Agent {
   }
 
   /** Connect configured MCP stdio servers (if any) and merge their tools. */
-  private async connectMcp(opts: { rebuildTools?: boolean } = {}): Promise<void> {
+  private async connectMcp(opts: { rebuildTools?: boolean; onServerSettled?: (name: string, state: string) => void } = {}): Promise<void> {
     await connectMcpBridge(this.mcpBridgeRuntime(), opts);
   }
 
@@ -1144,14 +1158,58 @@ export class Agent {
 
   private async runWarmup(signal: AbortSignal, settle: () => void, rewarm = false): Promise<void> {
     const t0 = Date.now();
+    // Progress THẬT (không còn % nhảy cố định 5→60→80→100): percent tính từ
+    // sự kiện có xảy trên đường — probe context xong, TỪNG MCP server settle,
+    // prefix dựng xong — rồi trong lúc prefill (30–120s chỉ chờ network) thanh
+    // % bò theo GIÂY THẬT với đường cong hiệu chỉnh bằng tok/s đo được từ
+    // cycle trước, và chỉ chạm 100 khi response thật về.
+    let ctxDone = false;
+    let mcpDone = false;
+    let mcpSettled = 0;
+    const mcpTotal = Object.keys((this.config.mcpServers ?? {}) as Record<string, unknown>).length;
+    const progress = (): number => {
+      const mcpFrac = mcpTotal === 0 ? (mcpDone ? 1 : 0) : Math.min(1, mcpSettled / mcpTotal);
+      return Math.round(5 + 25 * (ctxDone ? 1 : 0) + 25 * mcpFrac);
+    };
+    const report = (stage: string, message: string): void => {
+      this.emit({ type: "warmup", active: true, stage, percent: progress(), message });
+    };
+    let tick: ReturnType<typeof setInterval> | null = null;
     try {
       // Báo UI biết warm-up đang chạy (giữ màn hình welcome + progress bar).
       this.emit({ type: "warmup", active: true, stage: "init", percent: 5, message: "đang chuẩn bị warm-up…" });
       // Dời hai việc network ra khỏi đường tới token đầu. run() vẫn gọi lại
-      // nguyên như cũ — cả hai đều return sớm khi đã hoàn tất ở đây.
-      await Promise.allSettled([this.applyContextProbe(), this.connectMcp()]);
+      // nguyên như cũ — cả hai đều return sớm khi đã hoàn tất ở đây. Mỗi task
+      // báo milestone THẬT của chính nó thay vì một cú nhảy "60%" gộp.
+      const ctxTask = this.applyContextProbe().then(
+        () => {
+          ctxDone = true;
+          report("context", `context window: ${this.config.contextWindow ?? "mặc định"}`);
+        },
+        () => {
+          ctxDone = true;
+          report("context", "context probe lỗi — giữ mặc định");
+        },
+      );
+      const mcpTask = this
+        .connectMcp({
+          onServerSettled: (name, state) => {
+            mcpSettled += 1;
+            report("mcp", `MCP "${name}" ${state} (${mcpSettled}/${mcpTotal})`);
+          },
+        })
+        .then(
+          () => {
+            mcpDone = true;
+            report("mcp", mcpTotal > 0 ? `MCP: ${mcpTotal}/${mcpTotal} server sẵn sàng` : "không có MCP server");
+          },
+          () => {
+            mcpDone = true;
+            report("mcp", "MCP connect lỗi — warm-up bỏ qua");
+          },
+        );
+      await Promise.allSettled([ctxTask, mcpTask]);
       if (signal.aborted || this.disposed) return;
-      this.emit({ type: "warmup", active: true, stage: "context+mcp", percent: 60, message: "context window + MCP sẵn sàng" });
       // FILE-READ-PERF P3: heartbeat sau khi đã chạy ≥1 lượt thật gửi lại
       // HISTORY THẬT — đó mới là prefix của lượt kế tiếp (placeholder sẽ phân
       // nhánh ngay sau system). Trước lượt đầu: dựng đúng messages như run().
@@ -1180,9 +1238,39 @@ export class Agent {
             task: "[warmup]",
             pendingContext: this.promptContext.peekPendingContext(),
           });
-      this.emit({ type: "warmup", active: true, stage: "prompt", percent: 80, message: "đang prefill system prompt…" });
+      this.emit({ type: "warmup", active: true, stage: "prompt", percent: 58, message: "đang dựng prefix system+tools…" });
+      // Kích thước THẬT của prefix vừa dựng (messages + tool schema) — con số
+      // request prefill sẽ thực sự xử lý, không phải ước lượng treo từ trên trời.
+      const estTokens = estimateTokens(messages, estimateSchemaTokens(tools));
+      const reqT0 = Date.now();
+      const tokPerSec = this.warmupTokPerSec ?? WARMUP_DEFAULT_TOK_PER_SEC;
+      const estMs = Math.max(1_000, (estTokens / tokPerSec) * 1000);
+      const prefillMsg = (sec: number): string =>
+        `đang prefill ${(estTokens / 1000).toFixed(1)}k token… ${sec.toFixed(0)}s${this.warmupTokPerSec ? "" : " (ước lượng)"}`;
+      this.emit({ type: "warmup", active: true, stage: "prefill", percent: 60, message: prefillMsg(0) });
+      // Tick theo GIÂY THẬT: 60 → 95 hội tụ tại estMs — KHÔNG chạm 100 trước
+      // response thật (5% cuối đợi sự kiện thật, tránh cảm giác "bar nói dối").
+      tick = setInterval(() => {
+        const el = Date.now() - reqT0;
+        const p = Math.min(95, Math.round(60 + 35 * (el / (el + estMs))));
+        this.emit({ type: "warmup", active: true, stage: "prefill", percent: p, message: prefillMsg(el / 1000) });
+      }, 1_000);
+      tick.unref?.(); // không được giữ process (run-once/test thoát sạch)
       const res = await this.client.chat(messages, tools, { signal, maxTokens: 1 });
-      this.emit({ type: "warmup", active: true, stage: "done", percent: 100, message: "warm-up xong" });
+      // Đo throughput THẬT của request vừa xong (prompt_tokens do server báo) →
+      // cycle/heartbeat sau thanh prefill chạy bằng số đo, không phải đoán.
+      const reqMs = Math.max(1, Date.now() - reqT0);
+      const promptTokens = res.usage?.prompt_tokens;
+      if (promptTokens) this.warmupTokPerSec = (promptTokens * 1000) / reqMs;
+      this.emit({
+        type: "warmup",
+        active: true,
+        stage: "done",
+        percent: 100,
+        message:
+          `warm-up xong · ${((promptTokens ?? estTokens) / 1000).toFixed(1)}k token · ${(reqMs / 1000).toFixed(1)}s` +
+          (promptTokens ? ` · ~${Math.round((promptTokens * 1000) / reqMs)} tok/s` : ""),
+      });
       this.logger.log({
         type: "warmup",
         ok: true,
@@ -1201,6 +1289,7 @@ export class Agent {
         error: ((err as Error)?.message ?? String(err)).slice(0, 200),
       });
     } finally {
+      if (tick) clearInterval(tick);
       this.emit({ type: "warmup", active: false, stage: "done", percent: 100, message: "warm-up kết thúc" });
       settle();
       // dispose() chạy giữa chừng: kill lại MCP servers mà connectMcp của

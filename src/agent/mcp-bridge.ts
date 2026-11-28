@@ -144,7 +144,11 @@ export function rebuildToolList(runtime: McpBridgeRuntime): void {
 
 export async function connectMcp(
   runtime: McpBridgeRuntime,
-  opts: { rebuildTools?: boolean } = {},
+  opts: {
+    rebuildTools?: boolean;
+    /** WARMUP: báo THẬT từng server settle (connected/dead/disabled) → progress bar đếm server thay vì nhảy % cố định. */
+    onServerSettled?: (name: string, state: string) => void;
+  } = {},
 ): Promise<void> {
   const servers = runtime.config.mcpServers ?? {};
   if (Object.keys(servers as Record<string, unknown>).length === 0) return;
@@ -159,12 +163,21 @@ export async function connectMcp(
     runtime.emit({ type: "mcp_status", line });
     runtime.reporter.info(line);
   };
-  manager.onServerState = (name, state, detail) => {
+  const reportState = (name: string, state: string, detail: string): void => {
     const line = `MCP "${name}" ${state}${detail ? ` — ${detail}` : ""}`;
     runtime.logger.log({ type: "mcp_status", line, server: name, state });
     runtime.emit({ type: "mcp_status", line, server: name, state });
   };
+  manager.onServerState = opts.onServerSettled
+    ? (name, state, detail) => {
+        reportState(name, state, detail);
+        opts.onServerSettled?.(name, state);
+      }
+    : reportState;
   await manager.connectAll();
+  // Hook warm-up chỉ có ý nghĩa trong lúc connect — reconnect về sau không
+  // được tick lại thanh progress đã xong.
+  manager.onServerState = reportState;
   // P-perf: run()/resume() chạy probe song song với connect và tự gọi
   // rebuildToolList SAU khi probe set contextWindow (trần schema window-aware)
   // → connect không rebuild khi được bảo defer.

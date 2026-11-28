@@ -3,7 +3,7 @@
  * file autocomplete, ghost text. Tách khỏi app.tsx.
  */
 import React, { useCallback, useMemo, useRef, useState } from "react";
-import { Box, Text, useInput, useWindowSize } from "ink";
+import { Box, Text, useInput, usePaste, useWindowSize } from "ink";
 import type { AgentConfig } from "../config/config.js";
 import type { Agent } from "../agent.js";
 import { applySuggestion, atQuery, fileIndexStale, suggest } from "./at-complete.js";
@@ -20,7 +20,7 @@ export interface InputProps {
   /** Render mirror of valueRef.current. */
   value: string;
   onChange: (v: string) => void;
-  /** Called with the final value (handles paste-with-newline chunks too). */
+  /** Called with the final value — chỉ Enter mới submit; paste không bao giờ submit. */
   onSubmit: (value: string) => void;
   /** Sent-message history for ↑/↓ recall. */
   historyRef: React.MutableRefObject<string[]>;
@@ -56,6 +56,30 @@ export interface InputProps {
  */
 export function isNewlineKey(input: string, key: { return?: boolean; shift?: boolean; meta?: boolean }): boolean {
   return (key.return === true && (key.shift === true || key.meta === true)) || input === "\n";
+}
+
+/**
+ * Văn bản paste → nội dung chèn vào buffer: CRLF/CR thống nhất LF, bỏ đúng 1
+ * LF cuối (clipboard hay kèm newline chốt). Nhiều dòng GIỮ NGUYÊN — paste là
+ * nội dung, không phải phím.
+ */
+export function normalizePastedText(text: string): string {
+  return text.replace(/\r\n?/g, "\n").replace(/\n$/, "");
+}
+
+/**
+ * Phân loại chunk input CHỨA newline (terminal không hỗ trợ bracketed paste
+ * giao cả paste lẫn nhịp gõ nhanh thành một chunk gộp, vd "line1\nline2" hoặc
+ * "exit\r"). Trả về text chèn vào + cờ submit:
+ * - nhiều dòng (newline ở GIỮA nội dung) = paste block → chèn hết, KHÔNG gửi
+ *   (hành vi cũ cắt mất các dòng sau dòng 1 rồi auto-submit — bug);
+ * - đúng một dòng + newline chốt cuối = "text rồi Enter" (gõ nhanh/PTY write)
+ *   → chèn text rồi gửi, giữ semantics cũ.
+ */
+export function splitInputChunk(input: string): { text: string; submit: boolean } {
+  const text = normalizePastedText(input);
+  const submit = !text.includes("\n") && /[\r\n]$/.test(input) && text.length < input.length;
+  return { text, submit };
 }
 
 /** Số hàng hiển thị một logical line chiếm sau khi wrap ở `avail` cell. */
@@ -144,6 +168,22 @@ export function Input({ valueRef, value, onChange, onSubmit, historyRef, skillNa
     },
     [onChange, valueRef],
   );
+
+  // ── Paste nhiều dòng ─────────────────────────────────────────────────────
+  // usePaste (ink 8) bật bracketed paste (\x1b[?2004h): nội dung dán về máy
+  // dưới thành DUY NHẤT một chuỗi — không lọt vào useInput, không bị newline
+  // trong text kích hoạt submit. Chèn thẳng cả block vào buffer; chỉ ⏎ gửi.
+  usePaste((text) => {
+    if (modalRef.current) return; // modal đang giữ bàn phím
+    if (vimRef.current.mode === "normal") return; // normal mode bỏ qua paste (như chunk thường)
+    const pasted = normalizePastedText(text);
+    if (!pasted) return;
+    const next = valueRef.current + pasted;
+    valueRef.current = next;
+    onChange(next);
+    refreshAt(next);
+    setCursor(null);
+  });
 
   useInput(
     (input, key) => {
@@ -293,14 +333,19 @@ export function Input({ valueRef, value, onChange, onSubmit, historyRef, skillNa
         // KHÁC (Ink không stop propagation giữa các useInput); input trống thì
         // ký tự phải bị nuốt ở đây, không rơi vào dòng soạn thảo.
         if (input.length === 1 && current.trim() === "" && reservedRef?.current.has(input)) return;
-        // A chunk may contain several pasted chars — even a trailing newline
-        // (terminal pastes / PTY writes deliver "exit\r" as one chunk).
-        const parts = input.split(/[\r\n]+/);
-        const next = current + parts[0];
+        // Chunk nhiều ký tự = paste/PTY gộp trên terminal KHÔNG có bracketed
+        // paste — có thể mang newline thật ("line1\nline2", "exit\r"). Giữ ĐỦ
+        // mọi dòng trong buffer; chỉ chunk dạng "1 dòng + Enter chốt" mới gửi
+        // (gõ nhanh/PTY write). Paste nhiều dòng KHÔNG auto-submit nữa.
+        const chunk = splitInputChunk(input);
+        const next = current + chunk.text;
         valueRef.current = next;
         onChange(next);
         refreshAt(next);
-        if (parts.length > 1) onSubmit(next); // newline in the chunk = submit
+        if (chunk.submit) {
+          histIdx.current = null;
+          onSubmit(next);
+        }
       }
       // T5: bất kỳ phím gõ nào trong insert mode cũng đưa cursor về cuối.
       if (vimRef.current.mode === "insert") setCursor(null);

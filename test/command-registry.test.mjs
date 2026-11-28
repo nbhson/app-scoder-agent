@@ -15,7 +15,7 @@ import {
   formatMcpStatus,
 } from "../dist/commands/registry.js";
 import { discoverCustomCommands, runCustomCommand, nextInCycle, AGENT_CYCLE, PERMISSION_CYCLE } from "../dist/commands/definitions.js";
-import { isNewlineKey, windowInputLines } from "../dist/tui/input.js";
+import { isNewlineKey, normalizePastedText, splitInputChunk, windowInputLines } from "../dist/tui/input.js";
 
 /** Fake host — agent chỉ cần các method /cost /skills /permission đụng tới. */
 /** @typedef {import("../dist/commands/registry.js").CommandHost} CommandHost */
@@ -372,6 +372,34 @@ describe("isNewlineKey — ⇧⏎/⌥⏎/\\n = xuống dòng", () => {
   });
   it("Enter thường → submit (không phải newline)", () => {
     assert.equal(isNewlineKey("\r", { return: true }), false);
+  });
+});
+
+describe("paste nhiều dòng — giữ đủ line, chỉ Enter mới submit", () => {
+  it("normalizePastedText: CRLF/CR → LF, bỏ đúng 1 LF chốt, giữ newline giữa", () => {
+    assert.equal(normalizePastedText("a\r\nb\rc\nd\n"), "a\nb\nc\nd");
+    assert.equal(normalizePastedText("hello"), "hello");
+    assert.equal(normalizePastedText("line1\nline2\n\n"), "line1\nline2\n");
+  });
+  it("chunk paste nhiều dòng → chèn tất cả, KHÔNG submit", () => {
+    const r = splitInputChunk("line1\nline2\nline3");
+    assert.equal(r.text, "line1\nline2\nline3");
+    assert.equal(r.submit, false);
+    const r2 = splitInputChunk("line1\r\nline2\r\n"); // paste block chốt bằng newline
+    assert.equal(r2.text, "line1\nline2");
+    assert.equal(r2.submit, false);
+  });
+  it("chunk 'text + Enter' gộp (PTY write / gõ nhanh) → chèn text rồi submit", () => {
+    const r = splitInputChunk("exit\r");
+    assert.equal(r.text, "exit");
+    assert.equal(r.submit, true);
+    const r2 = splitInputChunk("hello\n");
+    assert.equal(r2.submit, true);
+  });
+  it("chunk không newline → append thường, không submit", () => {
+    const r = splitInputChunk("abc");
+    assert.equal(r.text, "abc");
+    assert.equal(r.submit, false);
   });
 });
 
