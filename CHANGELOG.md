@@ -3,6 +3,38 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.8.2] — 2026-11-29
+
+### Fixed
+
+- **Multi-line paste in the TUI input** — pasting text with newlines kept
+  only the first line and submitted immediately: the chunk handler split on
+  `[\r\n]+`, appended `parts[0]` and fired `onSubmit` for any remaining
+  parts. The input now registers ink 8 `usePaste` (bracketed paste
+  `\x1b[?2004h`): a pasted block arrives as one string, ALL its lines are
+  inserted into the buffer and pasting never submits — only `Enter` sends.
+  Terminals without bracketed paste keep the same behavior through
+  `splitInputChunk`: multi-line chunks insert without submitting, while a
+  one-line chunk with a trailing newline (`"exit\r"` — coalesced fast typing
+  / PTY writes) preserves its text+Enter submit semantics, so scripted
+  sessions are unaffected. New unit tests cover all three chunk shapes.
+
+### Changed
+
+- **Warm-up progress is real, not hardcoded** — the welcome-screen bar used
+  to jump 5→60→80→100% at coarse stage boundaries and sit frozen at 80%
+  for the whole 30–120 s prefill request. `percent` is now derived from
+  actual events: the context probe reports when it finishes, every MCP
+  server settle ticks its own share (new `connectMcp` `onServerSettled`
+  hook, detached after connect so reconnects don't move the bar), and the
+  prefix token count is measured over the real messages + tool schemas.
+  During the prefill wait a 1 s ticker (unref-ed, cleared in `finally`)
+  crawls the bar 60→95% on real elapsed seconds, its curve calibrated by
+  the throughput actually measured from the previous warm-up cycle
+  (`prompt_tokens / request-time`; `WARMUP_DEFAULT_TOK_PER_SEC` until the
+  first measurement). 100% is only announced when the real response
+  arrives, and the done line shows tokens · seconds · tok/s.
+
 ## [1.8.1] — 2026-11-29
 
 ### Added
