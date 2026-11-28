@@ -77,5 +77,9 @@ ubuntu matrix (Node 20/22/24)     macOS (Node 22)             ubuntu (Node 22)
   `SCODER_COVERAGE_MIN="lines,branch,funcs"`).
 - macOS lane exists because darwin-only gates (sandbox-exec/Seatbelt)
   silently skip on Linux.
-- `prepublishOnly` runs lint + typecheck + FULL test + eval — publishing
-  cannot bypass the gates anymore.
+- `prepublishOnly` runs lint + typecheck + FULL test + eval — a bare
+  `npm publish` cannot bypass the gates. `npm run publish` is the explicit
+  fast path (`npm publish --ignore-scripts` after a fresh `npm run build`):
+  it skips lifecycle gates, so only use it when the full suite is already
+  green on this tree. CI (`.github/workflows/release.yml`) runs the gates as
+  separate steps, then publishes with `--ignore-scripts` too.

@@ -3,6 +3,23 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.8.1] — 2026-11-29
+
+### Added
+
+- **`npm run publish`** — fast publish path: `npm run build && npm publish
+  --ignore-scripts`. Skips the `prepublishOnly` gate chain (lint + typecheck +
+  full test + eval) for a quick release when the tree is already green; `dist/`
+  is still rebuilt first so the tarball matches `src/`. A bare `npm publish`
+  still runs every gate.
+
+### Changed
+
+- **Release workflow** runs the gates as explicit steps (`npm test`,
+  `npm run eval`) and publishes with `npm publish --ignore-scripts`, so CI and
+  the local fast path publish the same artifact and no npm lifecycle hook can
+  double-trigger the new script.
+
 ## [1.8.0] — 2026-11-29
 
 Five upgrades taken straight from real session logs (`~/.scoder/sessions`,

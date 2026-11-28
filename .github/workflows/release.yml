@@ -22,8 +22,12 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      # prepublishOnly (lint + typecheck + test) runs automatically on publish
-      - run: npm publish
+      # Gates run explicitly (not via prepublishOnly) so `npm publish
+      # --ignore-scripts` cannot skip them — and scripts.publish (the local
+      # fast path) is never triggered as an npm lifecycle hook here.
+      - run: npm test
+      - run: npm run eval
+      - run: npm publish --ignore-scripts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - uses: softprops/action-gh-release@v2
