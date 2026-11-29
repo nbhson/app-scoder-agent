@@ -358,6 +358,14 @@ no `text`/`background`, so it is left completely untouched.
 **normalized to `#rrggbb`** — `gray` → `#808080`, `ansi256(17)` → `#00005f` — so
 even a user-chosen background can't drift across terminals.
 
+The last terminal-dependent layer was Ink's `dimColor` prop (SGR attribute `2`).
+Terminals implement it however they like — macOS Terminal renders it as ~50%
+*opacity*, so dim text on the light `paper` panel was near-invisible no matter
+what the foreground color was. Every `dimColor` in the TUI has therefore been
+replaced by the explicit `theme.dim` token (or the row's own token color): a
+real hex that is WCAG-checked against both surfaces and renders identically
+everywhere. Bold/strikethrough attributes stay — they are shape, not color.
+
 ### Background overlay & sidebar panel
 
 Every palette ships its **own default background** so the app reads as a distinct

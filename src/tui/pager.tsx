@@ -141,7 +141,7 @@ export function Pager({ sources, startIndex, wheelRef, onSave, onClose }: PagerP
   if (!source) {
     return (
       <Box borderStyle={boxBorderStyle()} borderColor={theme.accent} borderBackgroundColor={theme.background} paddingX={1} flexShrink={0}>
-        <Text dimColor>nothing to show yet — Esc to close</Text>
+        <Text color={theme.dim}>nothing to show yet — Esc to close</Text>
       </Box>
     );
   }
@@ -165,7 +165,7 @@ export function Pager({ sources, startIndex, wheelRef, onSave, onClose }: PagerP
         <Text>
           <Text color={theme.brand} bold>⎞ </Text>
           <Text bold>{clipCells(source.title, innerW - 30)}</Text>
-          <Text dimColor>
+          <Text color={theme.dim}>
             {"  "}{source.meta}
             {sources.length > 1 && <>  · {idx + 1}/{sources.length}</>}
             {source.kind === "diff" && <>{wordMode ? "  · word" : "  · raw"}</>}
@@ -174,9 +174,9 @@ export function Pager({ sources, startIndex, wheelRef, onSave, onClose }: PagerP
         {shown.map((l, i) => (
           <WLineView key={off + i} line={l} width={innerW} />
         ))}
-        {display.length === 0 && <Text dimColor>  (empty)</Text>}
+        {display.length === 0 && <Text color={theme.dim}>  (empty)</Text>}
       </Box>
-      <Text dimColor>
+      <Text color={theme.dim}>
         {` Up/Down or jk scroll · PageUp/PageDown · Home/End · Tab next${sources.length > 1 ? ` (${idx + 1}/${sources.length})` : ""}` +
           (source.kind === "diff" ? " · w word/raw" : "") +
           " · y save · q/Esc close"}
@@ -203,7 +203,7 @@ function WLineView({ line, width }: { line: WLine; width: number }): React.JSX.E
     }
     segs.push(
       s.op === "eq" ? (
-        <Text key={i} dimColor>{s.text}</Text>
+        <Text key={i} color={theme.dim}>{s.text}</Text>
       ) : (
         <Text key={i} backgroundColor={s.op === "del" ? theme.error : theme.success} color={readableOn(s.op === "del" ? theme.error : theme.success)}>
           {s.text}

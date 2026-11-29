@@ -86,8 +86,8 @@ export function SessionPicker({ workdir, onSelect, onClose }: SessionPickerProps
         <Text color={theme.brand} bold>
           ← saved sessions
         </Text>
-        <Text dimColor>no saved sessions found</Text>
-        <Text dimColor>Esc to close</Text>
+        <Text color={theme.dim}>no saved sessions found</Text>
+        <Text color={theme.dim}>Esc to close</Text>
       </Box>
     );
   }
@@ -99,11 +99,11 @@ export function SessionPicker({ workdir, onSelect, onClose }: SessionPickerProps
         <Text color={theme.brand} bold>
           ← saved sessions
         </Text>
-        <Text dimColor>{sessions.length} session{sessions.length !== 1 ? "s" : ""}</Text>
+        <Text color={theme.dim}>{sessions.length} session{sessions.length !== 1 ? "s" : ""}</Text>
       </Box>
 
       <Box>
-        <Text dimColor>{rule}</Text>
+        <Text color={theme.dim}>{rule}</Text>
       </Box>
 
       {/* Session list — một hàng/cửa sổ khi ≥70 cell, hai hàng khi hẹp */}
@@ -119,9 +119,9 @@ export function SessionPicker({ workdir, onSelect, onClose }: SessionPickerProps
             <Text key={s.id} wrap="truncate">
               <Text color={isSelected ? theme.brand : theme.dim}>{isSelected ? "▸ " : "  "}</Text>
               <Text bold={isSelected} color={isSelected ? theme.accent : theme.dim}>{padEndCells(idPart, 14)}</Text>
-              <Text dimColor>{" "}{padEndCells(dateStr, 16)}{" "}</Text>
-              <Text dimColor>{padStartCells(stepsTxt, 9)} </Text>
-              <Text dimColor={!isSelected} color={isSelected ? theme.user : undefined} bold={isSelected} wrap="truncate">
+              <Text color={theme.dim}>{" "}{padEndCells(dateStr, 16)}{" "}</Text>
+              <Text color={theme.dim}>{padStartCells(stepsTxt, 9)} </Text>
+              <Text color={isSelected ? theme.user : theme.dim} bold={isSelected} wrap="truncate">
                 {fit(s.task, taskBudget)}
               </Text>
             </Text>
@@ -129,15 +129,15 @@ export function SessionPicker({ workdir, onSelect, onClose }: SessionPickerProps
         }
         return (
           <Box key={s.id} flexDirection="column">
-            <Text color={isSelected ? theme.brand : theme.dim} bold={isSelected} dimColor={!isSelected} wrap="truncate">
+            <Text color={isSelected ? theme.brand : theme.dim} bold={isSelected} wrap="truncate">
               {isSelected ? "▸" : " "}{" "}
               <Text bold={isSelected} color={isSelected ? theme.accent : theme.dim}>
                 {idPart}
               </Text>{" "}
-              <Text dimColor>{dateStr}</Text>{" "}
-              <Text dimColor>· {s.steps} steps</Text>
+              <Text color={theme.dim}>{dateStr}</Text>{" "}
+              <Text color={theme.dim}>· {s.steps} steps</Text>
             </Text>
-            <Text dimColor={!isSelected} color={isSelected ? theme.user : undefined} bold={isSelected} wrap="truncate">
+            <Text color={isSelected ? theme.user : theme.dim} bold={isSelected} wrap="truncate">
               {isSelected ? "  " : "   "}
               {fit(s.task, Math.max(12, inner - 4))}
             </Text>
@@ -145,14 +145,14 @@ export function SessionPicker({ workdir, onSelect, onClose }: SessionPickerProps
         );
       })}
       {sessions.length > winStart + maxVisible && (
-        <Text dimColor>  ⋯ +{sessions.length - winStart - maxVisible} more — ↓ to browse</Text>
+        <Text color={theme.dim}>  ⋯ +{sessions.length - winStart - maxVisible} more — ↓ to browse</Text>
       )}
 
       {/* Footer hint */}
       <Box marginTop={1}>
-        <Text dimColor>{rule}</Text>
+        <Text color={theme.dim}>{rule}</Text>
       </Box>
-      <Text dimColor>
+      <Text color={theme.dim}>
         Up/Down or jk  navigate · Enter select · Esc close · quick-jump 1-{Math.min(sessions.length, 9)}
       </Text>
     </Box>

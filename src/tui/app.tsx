@@ -575,41 +575,41 @@ export function TuiApp({ config, initialTask, initialImages }: TuiAppProps): Rea
               ) : (
                 <Text bold color={theme.brand}>⚑ SCoder</Text>
               )}
-              <Text dimColor>{`autonomous coding agent · v${getVersion()}`}</Text>
+              <Text color={theme.dim}>{`autonomous coding agent · v${getVersion()}`}</Text>
               <Text></Text>
-              <Text dimColor>type a task to start — the agent plans, edits, and builds</Text>
+              <Text color={theme.dim}>type a task to start — the agent plans, edits, and builds</Text>
               <Text></Text>
               {/* Key hints: spelled-out modifiers (Ctrl+S, Shift+Enter) — ⌃ ⇧ ⏎
                   read as icons. Phím tắt bold, nhãn dim — quét nhanh hơn. */}
               <Text>
                 <Text bold color={theme.accent}>Enter</Text>
-                <Text dimColor> send   </Text>
+                <Text color={theme.dim}> send   </Text>
                 <Text bold color={theme.accent}>Ctrl+S</Text>
-                <Text dimColor> sessions   </Text>
+                <Text color={theme.dim}> sessions   </Text>
                 <Text bold color={theme.accent}>Tab</Text>
-                <Text dimColor> complete   </Text>
+                <Text color={theme.dim}> complete   </Text>
                 <Text bold color={theme.accent}>/help</Text>
-                <Text dimColor> commands</Text>
+                <Text color={theme.dim}> commands</Text>
               </Text>
               <Text>
                 <Text bold color={theme.accent}>Ctrl+O</Text>
-                <Text dimColor> select/copy — releases the mouse for drag-highlight + native copy</Text>
+                <Text color={theme.dim}> select/copy — releases the mouse for drag-highlight + native copy</Text>
               </Text>
               <Text>
                 <Text bold color={theme.accent}>/shortcut</Text>
-                <Text dimColor> or </Text>
+                <Text color={theme.dim}> or </Text>
                 <Text bold color={theme.accent}>?</Text>
-                <Text dimColor>  — every keybinding in this app</Text>
+                <Text color={theme.dim}>  — every keybinding in this app</Text>
               </Text>
                            {state.warmup?.active && (
                  <Box flexDirection="column" alignItems="center" marginTop={1}>
-                   <Text dimColor>{state.warmup.message ?? "warming up…"}</Text>
+                   <Text color={theme.dim}>{state.warmup.message ?? "warming up…"}</Text>
                    <Box>
                      <Text color={theme.accent}>
                        {"█".repeat(Math.round((state.warmup.percent / 100) * 32))}
                        {"░".repeat(32 - Math.round((state.warmup.percent / 100) * 32))}
                      </Text>
-                     <Text dimColor> {state.warmup.percent}%</Text>
+                     <Text color={theme.dim}> {state.warmup.percent}%</Text>
                    </Box>
                  </Box>
                )}
@@ -641,7 +641,7 @@ export function TuiApp({ config, initialTask, initialImages }: TuiAppProps): Rea
       {thumb !== null && (
         <Box flexDirection="column" width={1} flexShrink={0}>
           {thumb.cells.map((on, i) => (
-            <Text key={i} color={on ? theme.accent : undefined} dimColor={!on}>
+            <Text key={i} color={on ? theme.accent : theme.dim}>
               {on ? charset.blockFull : "·"}
             </Text>
           ))}
@@ -695,7 +695,7 @@ export function TuiApp({ config, initialTask, initialImages }: TuiAppProps): Rea
           maxHeight={Math.max(10, (rows ?? 24) - 8)}
         >
           <Text color={theme.brand} bold>Help — press ? or Esc to close</Text>
-          <Text dimColor>Single-letter keys act when the input line is empty. Every binding: /shortcut · every command: /help</Text>
+          <Text color={theme.dim}>Single-letter keys act when the input line is empty. Every binding: /shortcut · every command: /help</Text>
           <HelpLine
             items={[
               ["Enter", "send"],

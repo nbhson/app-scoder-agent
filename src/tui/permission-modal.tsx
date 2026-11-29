@@ -43,7 +43,7 @@ export function PermissionModal({ prompt }: PermissionModalProps): React.JSX.Ele
       {/* Header bar */}
       <Box justifyContent="space-between" marginBottom={1}>
         <Text color={theme.warn} bold>⚠ permission — {prompt.kind}</Text>
-        <Text dimColor>timeout {prompt.timeoutSecs}s then deny</Text>
+        <Text color={theme.dim}>timeout {prompt.timeoutSecs}s then deny</Text>
       </Box>
 
       {/* Command description */}
@@ -52,21 +52,21 @@ export function PermissionModal({ prompt }: PermissionModalProps): React.JSX.Ele
       {/* Diff (if any) */}
       {prompt.diff && (
         <Box flexDirection="column" marginTop={1}>
-          {hasMoreAbove && <Text dimColor>{start} lines above</Text>}
+          {hasMoreAbove && <Text color={theme.dim}>{start} lines above</Text>}
           {shown.map((l, i) => (
             <DiffLine key={start + i} line={l.length > 160 ? l.slice(0, 160) + "…" : l} />
           ))}
           {hasMoreBelow && (
-            <Text dimColor>{lines.length - start - MODAL_DIFF_WINDOW} more lines below</Text>
+            <Text color={theme.dim}>{lines.length - start - MODAL_DIFF_WINDOW} more lines below</Text>
           )}
         </Box>
       )}
 
       {/* Key legend */}
       <Box marginTop={1} flexDirection="column">
-        <Text dimColor>{"─".repeat(28)}</Text>
-        <Text dimColor>  y · a · n · q  to answer</Text>
-        {prompt.diff && <Text dimColor>  PageUp · PageDown · Home · End  scroll diff</Text>}
+        <Text color={theme.dim}>{"─".repeat(28)}</Text>
+        <Text color={theme.dim}>  y · a · n · q  to answer</Text>
+        {prompt.diff && <Text color={theme.dim}>  PageUp · PageDown · Home · End  scroll diff</Text>}
       </Box>
     </Box>
   );

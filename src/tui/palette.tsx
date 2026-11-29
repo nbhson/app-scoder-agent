@@ -179,7 +179,7 @@ export function Palette({ agents, custom, onInvoke, onClose }: PaletteProps): Re
     if (it.group !== lastGroup) {
       lastGroup = it.group;
       rows.push(
-        <Text key={`g-${it.group}-${i}`} color={theme.brand} bold dimColor>
+        <Text key={`g-${it.group}-${i}`} color={theme.brand} bold>
           {" "}
           {it.group}
         </Text>,
@@ -190,7 +190,7 @@ export function Palette({ agents, custom, onInvoke, onClose }: PaletteProps): Re
       <Text key={`${it.group}-${it.label}-${i}`}>
         <Text color={theme.brand}>{selected ? charset.active : " "} </Text>
         <Text bold={selected} color={selected ? theme.accent : undefined}>{clipCells(it.label, 22)}</Text>
-        <Text dimColor>{"  "}{clipCells(it.desc, Math.max(10, 60 - measure(it.label)))}</Text>
+        <Text color={theme.dim}>{"  "}{clipCells(it.desc, Math.max(10, 60 - measure(it.label)))}</Text>
       </Text>,
     );
   });
@@ -201,15 +201,15 @@ export function Palette({ agents, custom, onInvoke, onClose }: PaletteProps): Re
         <Text color={theme.accent} bold>⌕ </Text>
         <Text>{query}</Text>
         <Text color={theme.accent} bold>▌</Text>
-        {query === "" && <Text dimColor>  search commands, agents, themes…</Text>}
-        <Text dimColor>   {shown.length}/{items.length}</Text>
+        {query === "" && <Text color={theme.dim}>  search commands, agents, themes…</Text>}
+        <Text color={theme.dim}>   {shown.length}/{items.length}</Text>
       </Text>
       {rows.length === 0 ? (
-        <Text dimColor>  no matches — Esc to close</Text>
+        <Text color={theme.dim}>  no matches — Esc to close</Text>
       ) : (
         rows
       )}
-      <Text dimColor>Up/Down select · Enter run · Esc close · typing filters</Text>
+      <Text color={theme.dim}>Up/Down select · Enter run · Esc close · typing filters</Text>
     </Box>
   );
 }

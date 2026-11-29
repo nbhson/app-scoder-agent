@@ -267,8 +267,8 @@ function CodeBlock({ lang, lines, width }: { lang: string; lines: string[]; widt
       elements.push(
         <Text key={`${i}-${wi}`}>
           {wi === 0
-            ? <Text dimColor>{String(i + 1).padStart(gutter, " ")} {charset.v} </Text>
-            : <Text dimColor>{" ".repeat(gutter)} {charset.cont} </Text>}
+            ? <Text color={theme.dim}>{String(i + 1).padStart(gutter, " ")} {charset.v} </Text>
+            : <Text color={theme.dim}>{" ".repeat(gutter)} {charset.cont} </Text>}
           {hl.nodes}
         </Text>,
       );
@@ -277,10 +277,10 @@ function CodeBlock({ lang, lines, width }: { lang: string; lines: string[]; widt
 
   return (
     <Box flexDirection="column" borderStyle={boxBorderStyle()} borderColor={theme.border} borderBackgroundColor={theme.background} paddingX={1} marginTop={1}>
-      {lang && <Text dimColor bold>{lang}</Text>}
-      {lines.length === 0 ? <Text dimColor>(empty)</Text> : elements}
+      {lang && <Text color={theme.dim} bold>{lang}</Text>}
+      {lines.length === 0 ? <Text color={theme.dim}>(empty)</Text> : elements}
       {lines.length > MAX_CODE_LINES && (
-        <Text dimColor>  … +{lines.length - MAX_CODE_LINES} more lines (omitted)</Text>
+        <Text color={theme.dim}>  … +{lines.length - MAX_CODE_LINES} more lines (omitted)</Text>
       )}
     </Box>
   );
@@ -309,7 +309,7 @@ function ListBlock({ items, width }: { items: ListItem[]; width: number }): Reac
                   <Text>{" ".repeat(prefixWidth)}</Text>
                 )}
                 {item.checked
-                  ? <Text dimColor strikethrough>{renderInline(l, `l${i}-${wi}`)}</Text>
+                  ? <Text color={theme.dim} strikethrough>{renderInline(l, `l${i}-${wi}`)}</Text>
                   : renderInline(l, `l${i}-${wi}`)}
               </Text>
             ))}
@@ -326,7 +326,7 @@ function QuoteBlock({ text, width }: { text: string; width: number }): React.JSX
     <Box flexDirection="column">
       {text.split("\n").flatMap((line, li) =>
         wrapCells(line, bodyWidth).map((segment, wi) => (
-          <Text key={`${li}-${wi}`} dimColor>
+          <Text key={`${li}-${wi}`} color={theme.dim}>
             <Text color={theme.dim}>{charset.v} </Text>
             <Text italic>{renderInline(segment, `q${li}-${wi}`)}</Text>
           </Text>
@@ -342,7 +342,7 @@ export function renderBlock(block: Block, width: number, key: number): React.JSX
     case "spacer":
       return <Text key={key}> </Text>;
     case "hr":
-      return <Text key={key} dimColor>{charset.h.repeat(Math.min(width, 60))}</Text>;
+      return <Text key={key} color={theme.dim}>{charset.h.repeat(Math.min(width, 60))}</Text>;
     case "heading":
       return (
         <Text key={key} bold color={block.level <= 2 ? theme.brand : theme.accent}>
@@ -375,13 +375,13 @@ export function renderBlock(block: Block, width: number, key: number): React.JSX
       const chart = parseChartSpec(block.source, block.lang);
       return chart
         ? <Box key={key} flexDirection="column"><ChartPreview spec={chart} width={width} /></Box>
-        : <Text key={key} dimColor>  (invalid chart data)</Text>;
+        : <Text key={key} color={theme.dim}>  (invalid chart data)</Text>;
     }
     case "timeline": {
       const events = parseTimelineSpec(block.source);
       return events.length > 0
         ? <Box key={key} flexDirection="column"><TimelinePreview events={events} width={width} /></Box>
-        : <Text key={key} dimColor>  (empty timeline)</Text>;
+        : <Text key={key} color={theme.dim}>  (empty timeline)</Text>;
     }
   }
 }

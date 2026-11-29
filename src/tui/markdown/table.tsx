@@ -144,7 +144,7 @@ export function TableView({ header, align, rows, width }: TableSpec & { width: n
     }
   }
   if (rows.length > MAX_ROWS) {
-    lines.push(<Text key={k++} dimColor>{charset.v} {"… " + (rows.length - MAX_ROWS) + " more rows"}</Text>);
+    lines.push(<Text key={k++} color={theme.dim}>{charset.v} {"… " + (rows.length - MAX_ROWS) + " more rows"}</Text>);
   }
 
   lines.push(<Text key={k++} color={theme.table}>{borderLine(widths, { l: charset.bl, m: charset.teeUp, r: charset.br, h: charset.h })}</Text>);
@@ -162,7 +162,7 @@ function KeyValueTable({ header, rows, width }: { header: string[]; rows: string
       <Text color={theme.table} bold> table · {rows.length} row{rows.length === 1 ? "" : "s"} × {header.length} cols</Text>
       {shown.map((row, ri) => (
         <Box key={ri} flexDirection="column">
-          {ri > 0 && <Text dimColor>{"  "}{charset.h.repeat(Math.min(20, width - 2))}</Text>}
+          {ri > 0 && <Text color={theme.dim}>{"  "}{charset.h.repeat(Math.min(20, width - 2))}</Text>}
           {header.map((h, c) => {
             const value = row[c] ?? "";
             if (value.trim() === "") return null;
@@ -177,7 +177,7 @@ function KeyValueTable({ header, rows, width }: { header: string[]; rows: string
           })}
         </Box>
       ))}
-      {rows.length > MAX_ROWS && <Text dimColor>  … {rows.length - MAX_ROWS} more rows</Text>}
+      {rows.length > MAX_ROWS && <Text color={theme.dim}>  … {rows.length - MAX_ROWS} more rows</Text>}
     </Box>
   );
 }

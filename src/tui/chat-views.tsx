@@ -108,11 +108,11 @@ function ToolItemView({ item, width }: { item: Extract<ChatItem, { kind: "tool" 
     <Box flexDirection="column" paddingLeft={2}>
       {/* Step prefix + icon + tool name + args + elapsed */}
       <Text>
-        <Text dimColor>{String(item.step).padStart(2, "0")} ▸ </Text>
+        <Text color={theme.dim}>{String(item.step).padStart(2, "0")} ▸ </Text>
         <Text color={theme.accent}>{toolIcon(item.name)} </Text>
         <Text color={item.ok === false ? theme.error : theme.accent} bold>{item.name}</Text>
-        {keyArg && <Text dimColor> {keyArg}</Text>}
-        {running && <Text dimColor> · running</Text>}
+        {keyArg && <Text color={theme.dim}> {keyArg}</Text>}
+        {running && <Text color={theme.dim}> · running</Text>}
         {!running && (
           // A2: explicit status glyph — name color alone was too subtle to scan.
           item.ok ? (
@@ -121,12 +121,12 @@ function ToolItemView({ item, width }: { item: Extract<ChatItem, { kind: "tool" 
             <Text color={theme.error}> {charset.fail}</Text>
           )
         )}
-        {!running && elapsed && <Text dimColor> · {elapsed}</Text>}
+        {!running && elapsed && <Text color={theme.dim}> · {elapsed}</Text>}
       </Text>
 
       {/* Output preview */}
       {preview.map((line, i) => (
-        <Text key={i} dimColor>
+        <Text key={i} color={theme.dim}>
           {"  └ "}{clipCells(line, outputWidth)}
         </Text>
       ))}
@@ -137,11 +137,11 @@ function ToolItemView({ item, width }: { item: Extract<ChatItem, { kind: "tool" 
           {halfblocks.map((r, i) => (
             <Text key={i}>{r.text}</Text>
           ))}
-          <Text dimColor>  └ image preview</Text>
+          <Text color={theme.dim}>  └ image preview</Text>
         </Box>
       )}
       {item.image && !halfblocks && (
-        <Text dimColor>  └ image — {item.output}</Text>
+        <Text color={theme.dim}>  └ image — {item.output}</Text>
       )}
     </Box>
   );
@@ -183,7 +183,7 @@ function DiffItemView({ item, width }: { item: Extract<ChatItem, { kind: "diff" 
     >
       {/* Header: step badge + ✎ icon + stats + path */}
       <Text>
-        <Text dimColor>{String(item.step).padStart(2, "0")} ▸ </Text>
+        <Text color={theme.dim}>{String(item.step).padStart(2, "0")} ▸ </Text>
         <Text color={theme.brand} bold>✎</Text>
         <Text>  </Text>
         <Text color={addedColor}>+{item.added}</Text>
@@ -191,7 +191,7 @@ function DiffItemView({ item, width }: { item: Extract<ChatItem, { kind: "diff" 
         <Text color={removedColor}>-{item.removed}</Text>
         <Text>  </Text>
         <Text bold color={theme.accent}>{item.path}</Text>
-        {item.truncated && <Text dimColor> · diff truncated</Text>}
+        {item.truncated && <Text color={theme.dim}> · diff truncated</Text>}
       </Text>
 
       {/* Diff body */}
@@ -199,7 +199,7 @@ function DiffItemView({ item, width }: { item: Extract<ChatItem, { kind: "diff" 
         <DiffLine key={i} line={clipCells(line, diffWidth)} />
       ))}
       {hidden > 0 && (
-        <Text dimColor>  … +{hidden} more diff lines</Text>
+        <Text color={theme.dim}>  … +{hidden} more diff lines</Text>
       )}
     </Box>
   );
@@ -229,7 +229,7 @@ function UserImages({ images }: { images: string[] }): React.JSX.Element {
         const rows = caps.truecolor ? halfblockRowsFromDataUrl(url, ATTACH_PREVIEW_ROWS) : null;
         if (!rows) {
           return (
-            <Text key={i} dimColor>
+            <Text key={i} color={theme.dim}>
               {"  📎 image "}{i + 1} (≈{kb} KB){caps.truecolor ? "" : " · terminal không hỗ trợ preview màu"}
             </Text>
           );
@@ -239,7 +239,7 @@ function UserImages({ images }: { images: string[] }): React.JSX.Element {
             {rows.map((r, j) => (
               <Text key={j}>{r.text}</Text>
             ))}
-            <Text dimColor>{"  └ image "}{i + 1} · ≈{kb} KB</Text>
+            <Text color={theme.dim}>{"  └ image "}{i + 1} · ≈{kb} KB</Text>
           </Box>
         );
       })}
@@ -361,7 +361,7 @@ export const ChatItemView = memo(function ChatItemView({ item, width }: { item: 
         return (
           <Box paddingLeft={2}>
             <AgentMark />
-            <Text dimColor={false}>{"(no text)"}</Text>
+            <Text>{"(no text)"}</Text>
           </Box>
         );
       }
@@ -377,7 +377,7 @@ export const ChatItemView = memo(function ChatItemView({ item, width }: { item: 
       return (
         <Box paddingLeft={1} marginTop={1}>
           <Text color={theme.thinking} italic>
-            <Text dimColor>⊙</Text> {item.text.split("\n").slice(-4).join("\n  ")}
+            <Text color={theme.dim}>⊙</Text> {item.text.split("\n").slice(-4).join("\n  ")}
           </Text>
         </Box>
       );
@@ -397,7 +397,7 @@ export const ChatItemView = memo(function ChatItemView({ item, width }: { item: 
                 ? <Text color={theme.success} bold>✓ build passed</Text>
                 : <Text color={theme.error} bold>✗ build FAILED</Text>}
             </Text>
-            <Text dimColor>   {item.command}</Text>
+            <Text color={theme.dim}>   {item.command}</Text>
           </Box>
         </Box>
       );
@@ -406,7 +406,7 @@ export const ChatItemView = memo(function ChatItemView({ item, width }: { item: 
       const fmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
       return (
         <Box paddingLeft={1} marginTop={1}>
-          <Text dimColor italic>
+          <Text color={theme.dim} italic>
             ── {item.manual ? "compacted (manual)" : "compacted"}: {fmt(item.tokensBefore)} → {fmt(item.tokensAfter)} tokens ───
           </Text>
         </Box>

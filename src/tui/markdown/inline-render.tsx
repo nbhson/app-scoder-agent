@@ -19,12 +19,12 @@ export function renderInline(text: string, keyPrefix: string): React.ReactNode[]
       case "italic":
         return <Text key={key} italic>{token.text}</Text>;
       case "strike":
-        return <Text key={key} strikethrough dimColor>{token.text}</Text>;
+        return <Text key={key} strikethrough color={theme.dim}>{token.text}</Text>;
       case "link":
         return (
           <Text key={key}>
             <Text color={theme.user} underline>{token.text}</Text>
-            <Text dimColor> ({token.url})</Text>
+            <Text color={theme.dim}> ({token.url})</Text>
           </Text>
         );
       default:

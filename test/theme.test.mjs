@@ -4,7 +4,7 @@
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { getTheme, setActiveTheme, useNamedTheme, setActiveBackground, resolveBackground, parseColor, derivePanelBg, readableOn, THEMES, theme, defaultThemeName } from "../dist/tui/theme.js";
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -351,5 +351,20 @@ describe("T-09d — self-contained palettes: hex tokens + WCAG AA", () => {
     mkdirSync(join(workdir, ".scoder"), { recursive: true });
     writeFileSync(join(workdir, ".scoder", "theme.json"), JSON.stringify({ name: "mono", text: "#123456" }));
     assert.equal(getTheme(workdir).text, "#123456");
+  });
+  it("không TUI file nào dùng dimColor (SGR attr 2 = opacity, mù trên nền sáng)", () => {
+    // Terminal.app vẽ attr `2` bằng ~50% opacity → paper/light thành ghost
+    // text bất kể màu. Thiết kế: color={theme.dim} tường minh, WCAG-locked.
+    const offenders = [];
+    const dirs = [join(import.meta.dirname, "../dist/tui")];
+    while (dirs.length) {
+      const dir = dirs.pop();
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, entry.name);
+        if (entry.isDirectory()) dirs.push(p);
+        else if (entry.name.endsWith(".js") && readFileSync(p, "utf8").includes("dimColor")) offenders.push(p);
+      }
+    }
+    assert.deepEqual(offenders, [], "dimColor quay lại — thay bằng color={theme.dim}");
   });
 });

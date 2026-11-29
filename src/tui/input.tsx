@@ -415,16 +415,16 @@ export function Input({ valueRef, value, onChange, onSubmit, historyRef, skillNa
     } else if (isLast && value.length === 0) {
       body = (
         <>
-          <Text dimColor>type a message…</Text>
-          <Text dimColor>▌</Text>
+          <Text color={theme.dim}>type a message…</Text>
+          <Text color={theme.dim}>▌</Text>
         </>
       );
     } else if (isLast) {
       body = (
         <>
           <Text>{ln}</Text>
-          {ghost && <Text dimColor>{ghost.rest}</Text>}
-          <Text dimColor>▌</Text>
+          {ghost && <Text color={theme.dim}>{ghost.rest}</Text>}
+          <Text color={theme.dim}>▌</Text>
         </>
       );
     } else {
@@ -465,24 +465,24 @@ export function Input({ valueRef, value, onChange, onSubmit, historyRef, skillNa
               </Text>
             );
           })}
-          <Text dimColor>  Up/Down select · Tab/Enter accept · Esc close{sugg.hidden > 0 ? ` · +${sugg.hidden} more` : ""}</Text>
+          <Text color={theme.dim}>  Up/Down select · Tab/Enter accept · Esc close{sugg.hidden > 0 ? ` · +${sugg.hidden} more` : ""}</Text>
         </Box>
       )}
       {/* Input row(s) — styled prompt + typed text + ghost + block cursor.
           hiddenAbove/hiddenBelow: chỉ báo cửa sổ khi buffer vượt maxRows. */}
-      {hiddenAbove > 0 && <Text dimColor>  ⋮ +{hiddenAbove} line{hiddenAbove > 1 ? "s" : ""} above</Text>}
+      {hiddenAbove > 0 && <Text color={theme.dim}>  ⋮ +{hiddenAbove} line{hiddenAbove > 1 ? "s" : ""} above</Text>}
       {lineNodes}
-      {hiddenBelow > 0 && <Text dimColor>  ⋮ +{hiddenBelow} line{hiddenBelow > 1 ? "s" : ""} below</Text>}
+      {hiddenBelow > 0 && <Text color={theme.dim}>  ⋮ +{hiddenBelow} line{hiddenBelow > 1 ? "s" : ""} below</Text>}
       {/* T8: ảnh staged — tin nhắn kế tiếp sẽ gửi kèm (/image <path> để thêm). */}
       {pendingImages && pendingImages.length > 0 && (
         <Text color={theme.accent}>
           {"  📎 "}
           {pendingImages.map((p) => p.name).join(" · ")}
-          <Text dimColor>{` — ảnh sẽ gửi kèm tin nhắn tiếp theo (Enter) · /image clear để gỡ`}</Text>
+          <Text color={theme.dim}>{` — ảnh sẽ gửi kèm tin nhắn tiếp theo (Enter) · /image clear để gỡ`}</Text>
         </Text>
       )}
-      {candidates && <Text dimColor>  {candidates}  (tab completes)</Text>}
-      {vimMode === "normal" && <Text dimColor>  -- NORMAL -- h/l/w/b/e · x · i/a/A insert · Enter send · Shift+Enter newline</Text>}
+      {candidates && <Text color={theme.dim}>  {candidates}  (tab completes)</Text>}
+      {vimMode === "normal" && <Text color={theme.dim}>  -- NORMAL -- h/l/w/b/e · x · i/a/A insert · Enter send · Shift+Enter newline</Text>}
     </Box>
   );
 }

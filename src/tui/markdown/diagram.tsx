@@ -409,7 +409,7 @@ export function FlowchartView({ raster, source, width, open, focus, focusLabel, 
   const rows = marks.length > 0 ? paintCells(raster.rows, marks) : raster.rows;
   return (
     <Box flexDirection="column">
-      <Text dimColor>
+      <Text color={theme.dim}>
         <Text color={theme.mermaid} bold>◉ </Text>
         flowchart {raster.direction} · {raster.nodes} nodes · {raster.edges} edges
         {raster.mode === "strip" ? " · chain layout" : ""}
@@ -423,10 +423,10 @@ export function FlowchartView({ raster, source, width, open, focus, focusLabel, 
         </Text>
       ))}
       {raster.notes.map((note, i) => (
-        <Text key={`note-${i}`} dimColor>{`${charset.bullet} ${clipCells(note, Math.max(8, width - 2))}`}</Text>
+        <Text key={`note-${i}`} color={theme.dim}>{`${charset.bullet} ${clipCells(note, Math.max(8, width - 2))}`}</Text>
       ))}
       {exportHintLines(file, Math.max(24, width)).map((line, i) => (
-        <Text key={`hint-${i}`} dimColor>{line}</Text>
+        <Text key={`hint-${i}`} color={theme.dim}>{line}</Text>
       ))}
     </Box>
   );
@@ -472,7 +472,7 @@ export function MermaidPreview({ source, width, open }: {
     const boxWidth = Math.min(width, 72);
     return (
       <Box flexDirection="column" marginTop={1}>
-        <Text dimColor>  ◉ mermaid diagram</Text>
+        <Text color={theme.dim}>  ◉ mermaid diagram</Text>
         <ContentBox
           title="◈ diagram preview"
           lines={[...summary.lines, "", ...exportHintLines(open ? null : exportDiagram(source), boxWidth - 4)]}
@@ -485,15 +485,15 @@ export function MermaidPreview({ source, width, open }: {
   const file = open ? null : exportDiagram(source);
   return (
     <Box flexDirection="column" marginTop={1}>
-      <Text dimColor>  ◉ mermaid diagram — {summary.lines[0]}</Text>
+      <Text color={theme.dim}>  ◉ mermaid diagram — {summary.lines[0]}</Text>
       {source.slice(0, MAX_SOURCE_LINES).map((l, i) => (
         <Text key={i} color={theme.mermaid}>  {clipCells(l, Math.max(8, width - 2))}</Text>
       ))}
       {source.length > MAX_SOURCE_LINES && (
-        <Text dimColor>  … +{source.length - MAX_SOURCE_LINES} more lines</Text>
+        <Text color={theme.dim}>  … +{source.length - MAX_SOURCE_LINES} more lines</Text>
       )}
       {exportHintLines(file, Math.max(24, width - 2)).map((line, i) => (
-        <Text key={`hint-${i}`} dimColor>  {line}</Text>
+        <Text key={`hint-${i}`} color={theme.dim}>  {line}</Text>
       ))}
     </Box>
   );
@@ -550,11 +550,11 @@ export function TimelinePreview({ events, width }: { events: TimelineEvent[]; wi
             <Text color={event.status === "error" ? theme.error : event.status === "done" ? theme.success : theme.accent} bold>
               {icon(event.status)}
             </Text>
-            <Text dimColor> {padEndCells(clipCells(event.time || "—", 16), 16)} </Text>
+            <Text color={theme.dim}> {padEndCells(clipCells(event.time || "—", 16), 16)} </Text>
             <Text bold>{clipCells(event.title, detailWidth)}</Text>
           </Text>
-          {event.detail && <Text dimColor>  {i === events.length - 1 ? " " : charset.v} {clipCells(event.detail, detailWidth)}</Text>}
-          {i < events.length - 1 && <Text dimColor>  {charset.v}</Text>}
+          {event.detail && <Text color={theme.dim}>  {i === events.length - 1 ? " " : charset.v} {clipCells(event.detail, detailWidth)}</Text>}
+          {i < events.length - 1 && <Text color={theme.dim}>  {charset.v}</Text>}
         </Box>
       ))}
     </Box>

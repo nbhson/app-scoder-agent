@@ -103,7 +103,7 @@ export function BuildRail({ state, config, git = null }: { state: TuiState; conf
     >
       {/* Left: brand logo */}
       <Text bold color={theme.brand} wrap="truncate">
-        {showVersion ? <>⚑ scoder <Text dimColor>{`(v${getVersion()})`}</Text></> : brand}
+        {showVersion ? <>⚑ scoder <Text color={theme.dim}>{`(v${getVersion()})`}</Text></> : brand}
       </Text>
 
       {/* Center: guardrail warning OR phase breadcrumb */}
@@ -121,16 +121,16 @@ export function BuildRail({ state, config, git = null }: { state: TuiState; conf
             showNarrowMetrics ? (
               <PhaseBreadcrumb phases={state.phases} />
             ) : (
-              <Text dimColor wrap="truncate">plan › explore › edit › build › verify</Text>
+              <Text color={theme.dim} wrap="truncate">plan › explore › edit › build › verify</Text>
             )
           ) : (
             <Box gap={2}>
-              <Text dimColor>ready</Text>
+              <Text color={theme.dim}>ready</Text>
               {/* P7: branch + dirty count, idle only — the running rail keeps
                   guardrail/breadcrumb priority (git lives in the StatusBar). */}
               {git != null && (
                 <Text wrap="truncate">
-                  <Text dimColor>⎇ {clipCells(git.branch, 24)}</Text>
+                  <Text color={theme.dim}>⎇ {clipCells(git.branch, 24)}</Text>
                   {git.dirty > 0 && <Text color={theme.warn}> · ±{git.dirty}</Text>}
                 </Text>
               )}
@@ -145,7 +145,7 @@ export function BuildRail({ state, config, git = null }: { state: TuiState; conf
         <Text color={permColor}>[{perm}]</Text>
         <Text> </Text>
         <Text color={lampColor}>{lampLabel}</Text>
-        <Text dimColor> {lampText}</Text>
+        <Text color={theme.dim}> {lampText}</Text>
       </Text>
     </Box>
   );
@@ -165,7 +165,7 @@ function PhaseBreadcrumb({ phases }: { phases: string[] }): React.JSX.Element {
         const dot = isCurrent ? "◆" : visited ? "●" : "○";
         return (
           <Text key={p}>
-            {i > 0 && <Text dimColor> · </Text>}
+            {i > 0 && <Text color={theme.dim}> · </Text>}
             <Text color={isCurrent ? theme.accent : visited ? theme.success : theme.dim} bold={isCurrent}>
               {dot} {p}
             </Text>
@@ -204,9 +204,9 @@ export function HelpLine({ items }: { items: ReadonlyArray<readonly [string, str
     <Text>
       {items.map(([key, what], i) => (
         <Text key={key}>
-          {i > 0 && <Text dimColor> · </Text>}
+          {i > 0 && <Text color={theme.dim}> · </Text>}
           <Text bold color={theme.accent}>{key}</Text>
-          <Text dimColor>{` ${what}`}</Text>
+          <Text color={theme.dim}>{` ${what}`}</Text>
         </Text>
       ))}
     </Text>
@@ -339,13 +339,13 @@ export function StatusBar({ state, scroll, selectMode = false, sidebarTab = "ove
         {state.status === "running" && <Spinner active />}
         {state.status === "running" ? "  " : statusIcon ? `${statusIcon} ` : "   "}
         <Text color={statusColor} bold>{left}</Text>
-        {gitText && <Text dimColor> · ⎇ {gitText}</Text>}
+        {gitText && <Text color={theme.dim}> · ⎇ {gitText}</Text>}
         {badge && <Text color={theme.accent}> {badge}</Text>}
       </Text>
       {/* Right: hints — pickHints already sized the line to the budget, so a
           whole hint disappears instead of "Ctrl+C qu…" when the terminal is
           narrow. Left (status+model) has its own leftBudget below. */}
-      <Text dimColor wrap="truncate">{rightText}</Text>
+      <Text color={theme.dim} wrap="truncate">{rightText}</Text>
     </Box>
   );
 }

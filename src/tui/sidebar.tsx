@@ -49,9 +49,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return (
     <Box flexDirection="column" marginBottom={1} flexShrink={0}>
       <Text wrap="truncate">
-        <Text dimColor>{charset.h} </Text>
+        <Text color={theme.dim}>{charset.h} </Text>
         <Text bold>{title}</Text>
-        <Text dimColor> {rule}</Text>
+        <Text color={theme.dim}> {rule}</Text>
       </Text>
       {children}
     </Box>
@@ -61,7 +61,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function SectionLine({ label, value, color }: { label: string; value: string; color?: string }): React.JSX.Element {
   return (
     <Text wrap="truncate">
-      <Text dimColor>  {fit(label, 8)} </Text>
+      <Text color={theme.dim}>  {fit(label, 8)} </Text>
       <Text color={color}>{value}</Text>
     </Text>
   );
@@ -91,7 +91,7 @@ function PlanRow({ t, width }: { t: TodoItem; width: number }): React.JSX.Elemen
     return (
       <Text wrap="truncate">
         <Text color={theme.success}>  ✔ </Text>
-        <Text color={theme.success} dimColor>{fit(t.content, width - 4)}</Text>
+        <Text color={theme.dim}>{fit(t.content, width - 4)}</Text>
       </Text>
     );
   }
@@ -104,7 +104,7 @@ function PlanRow({ t, width }: { t: TodoItem; width: number }): React.JSX.Elemen
     );
   }
   return (
-    <Text wrap="truncate" dimColor>
+    <Text wrap="truncate" color={theme.dim}>
       {"  ○ "}{fit(t.content, width - 4)}
     </Text>
   );
@@ -115,18 +115,18 @@ function PlanSection({ state, cap }: { state: TuiState; cap: number }): React.JS
   return (
     <Section title="PLAN">
       {!plan || plan.length === 0 ? (
-        <Text dimColor>  no plan yet</Text>
+        <Text color={theme.dim}>  no plan yet</Text>
       ) : (
         <Box flexDirection="column" flexShrink={0}>
           {(() => {
             const done = plan.filter((t) => t.status === "completed").length;
-            return <Text>  <Text bold>{done}</Text><Text dimColor>/{plan.length} steps</Text></Text>;
+            return <Text>  <Text bold>{done}</Text><Text color={theme.dim}>/{plan.length} steps</Text></Text>;
           })()}
           {plan.slice(0, cap).map((t, i) => (
             <PlanRow key={i} t={t} width={INNER} />
           ))}
           {plan.length > cap && (
-            <Text dimColor>  … +{plan.length - cap} more</Text>
+            <Text color={theme.dim}>  … +{plan.length - cap} more</Text>
           )}
         </Box>
       )}
@@ -179,9 +179,9 @@ function buildMetricsRows(state: TuiState): React.ReactNode[] {
   if (gauge) {
     rows.push(
       <Text key="gauge" wrap="truncate">
-        <Text dimColor>  steps </Text>
+        <Text color={theme.dim}>  steps </Text>
         <Text color={gaugeColor(state.step, state.maxSteps)}>{gauge}</Text>
-        <Text dimColor> {state.step}/{state.maxSteps}</Text>
+        <Text color={theme.dim}> {state.step}/{state.maxSteps}</Text>
       </Text>,
     );
   }
@@ -216,7 +216,7 @@ function MetricsSection({ rows }: { rows: React.ReactNode[] }): React.JSX.Elemen
   return (
     <Section title="METRICS">
       {rows.length === 0 ? (
-        <Text dimColor>  starting…</Text>
+        <Text color={theme.dim}>  starting…</Text>
       ) : (
         <Box flexDirection="column" flexShrink={0}>{rows}</Box>
       )}
@@ -232,7 +232,7 @@ function PhaseSection({ state }: { state: TuiState }): React.JSX.Element {
   if (state.phases.length === 0) {
     return (
       <Section title="PHASES">
-        <Text dimColor>  — idle</Text>
+        <Text color={theme.dim}>  — idle</Text>
       </Section>
     );
   }
@@ -245,13 +245,13 @@ function PhaseSection({ state }: { state: TuiState }): React.JSX.Element {
           const isCurrent = p === current;
           return (
             <Text key={p} wrap="truncate">
-              <Text dimColor>  </Text>
+              <Text color={theme.dim}>  </Text>
               {isCurrent ? (
                 <Text color={theme.accent} bold>◆ {p}</Text>
               ) : visited ? (
                 <Text color={theme.success}>✔ {p}</Text>
               ) : (
-                <Text dimColor>· {p}</Text>
+                <Text color={theme.dim}>· {p}</Text>
               )}
             </Text>
           );
@@ -272,7 +272,7 @@ function BuildSection({ state, config }: { state: TuiState; config: AgentConfig 
       <Text wrap="truncate">
         <Text color={lampColor}>  ● {lampLabel}</Text>
       </Text>
-      {cmd && <Text dimColor wrap="truncate">  {fit(cmd, INNER)}</Text>}
+      {cmd && <Text color={theme.dim} wrap="truncate">  {fit(cmd, INNER)}</Text>}
     </Section>
   );
 }
@@ -284,7 +284,7 @@ function McpSection({ state, config }: { state: TuiState; config: AgentConfig })
   return (
     <Section title="MCP">
       {names.length === 0 ? (
-        <Text dimColor>  none configured</Text>
+        <Text color={theme.dim}>  none configured</Text>
       ) : (
         <Box flexDirection="column" flexShrink={0}>
           {names.map((n) => {
@@ -296,7 +296,7 @@ function McpSection({ state, config }: { state: TuiState; config: AgentConfig })
               <Text key={n} wrap="truncate">
                 <Text color={color}>  {mark} </Text>
                 <Text color={color}>{fit(n, budget)}</Text>
-                <Text dimColor> {st}</Text>
+                <Text color={theme.dim}> {st}</Text>
               </Text>
             );
           })}
@@ -323,10 +323,10 @@ function SubagentSection({ state }: { state: TuiState }): React.JSX.Element {
         const summary = s.summary ? ` — ${s.summary.slice(0, 50)}${s.summary.length > 50 ? "…" : ""}` : "";
         const steps = s.steps != null ? ` (${s.steps} steps)` : "";
         return (
-          <Text key={s.id} wrap="truncate" dimColor>
+          <Text key={s.id} wrap="truncate" color={theme.dim}>
             <Text color={color}>  {mark} </Text>
             <Text color={color}>{s.name}</Text>
-            <Text dimColor>{summary}{steps}</Text>
+            <Text color={theme.dim}>{summary}{steps}</Text>
           </Text>
         );
       })}
@@ -534,17 +534,17 @@ function TabBar({ active, count, dropped, filter, routerOn, flash }: {
     const mark = t === "router" && routerOn ? " ⤳" : "";
     return active === t
       ? <Text bold backgroundColor={theme.accent} color={readableOn(theme.accent)}>{` ${TAB_TXT[t].hot}${mark} `}</Text>
-      : <Text dimColor>{` ${TAB_TXT[t].dim}${mark} `}</Text>;
+      : <Text color={theme.dim}>{` ${TAB_TXT[t].dim}${mark} `}</Text>;
   };
   return (
     <Text wrap="truncate">
       {on("overview")}
-      <Text dimColor> │ </Text>
+      <Text color={theme.dim}> │ </Text>
       {on("router")}
       {flash != null ? <Text color={theme.accent}>{` ⇢${flash}`}</Text> : null}
-      <Text dimColor> │ </Text>
+      <Text color={theme.dim}> │ </Text>
       {on("log")}
-      <Text dimColor>{`  ${count}${dropped > 0 ? ` +${dropped}` : ""}`}{filter !== "ALL" ? ` · ${filter}` : ""}</Text>
+      <Text color={theme.dim}>{`  ${count}${dropped > 0 ? ` +${dropped}` : ""}`}{filter !== "ALL" ? ` · ${filter}` : ""}</Text>
     </Text>
   );
 }
@@ -590,7 +590,7 @@ function GraphEdge({ m, last, active, pulse }: {
   const lane = active && pulse >= 0 ? laneSegs(pulse) : `${charset.h}${charset.h}${charset.arrowRight}`;
   return (
     <Text wrap="truncate">
-      <Text dimColor>{` ${branch}`}</Text>
+      <Text color={theme.dim}>{` ${branch}`}</Text>
       <Text color={active ? theme.accent : theme.dim}>{`${lane} `}</Text>
       <Text color={active ? theme.brand : theme.dim} bold={active}>{fit(shortRef(m.ref), INNER - 10)}</Text>
       {active ? <Text color={theme.accent}>{` ${charset.active}`}</Text> : null}
@@ -617,14 +617,14 @@ function RouterTab({ state, rows, pulse }: { state: TuiState; rows: number; puls
   body.push(
     <Section key="graph" title={`ROUTER · ${tiers.length === 0 ? "inactive" : state.routingMode}`}>
       {tiers.length === 0 ? (
-        <Text dimColor>{`router off — rc "router": { enabled } + /model auto`}</Text>
+        <Text color={theme.dim}>{`router off — rc "router": { enabled } + /model auto`}</Text>
       ) : (
         <>
-          <Text dimColor>{`user ${charset.h}${charset.arrowRight} router`}</Text>
+          <Text color={theme.dim}>{`user ${charset.h}${charset.arrowRight} router`}</Text>
           {tiers.slice(0, gShown).map((t, i) => (
             <GraphEdge key={t.ref} m={t} last={i === gShown - 1} active={active?.ref === t.ref} pulse={active?.ref === t.ref ? pulse : -1} />
           ))}
-          {tiers.length > gShown ? <Text dimColor>{`  └… +${tiers.length - gShown} refs (/router)`}</Text> : null}
+          {tiers.length > gShown ? <Text color={theme.dim}>{`  └… +${tiers.length - gShown} refs (/router)`}</Text> : null}
         </>
       )}
     </Section>,
@@ -635,13 +635,13 @@ function RouterTab({ state, rows, pulse }: { state: TuiState; rows: number; puls
     body.push(
       <Section key="dec" title="DECISIONS">
         {decisions.length === 0 ? (
-          <Text dimColor>no routes this run yet</Text>
+          <Text color={theme.dim}>no routes this run yet</Text>
         ) : (
           decisions.map((e) => (
             <Text key={e.id} wrap="truncate">
-              <Text dimColor>{fmtLogClock(e.ts)}</Text>
+              <Text color={theme.dim}>{fmtLogClock(e.ts)}</Text>
               <Text color={logColor(e)}>{` ${clipCells(e.text, INNER - 12)}`}</Text>
-              <Text dimColor>{logSuffix(e)}</Text>
+              <Text color={theme.dim}>{logSuffix(e)}</Text>
             </Text>
           ))
         )}
@@ -653,12 +653,12 @@ function RouterTab({ state, rows, pulse }: { state: TuiState; rows: number; puls
     body.push(
       <Section key="stats" title="MODELS">
         {stats.length === 0 ? (
-          <Text dimColor>no routed calls yet</Text>
+          <Text color={theme.dim}>no routed calls yet</Text>
         ) : (
           stats.map(([ref, s]) => (
             <Text key={ref} wrap="truncate">
               <Text color={s.tier === "large" ? theme.accent : theme.dim}>{fit(shortRef(ref), 11)}</Text>
-              <Text dimColor>{` ${s.calls}c ${fmtK(s.input)}→${fmtK(s.output)}t ~$${s.costUsd < 0.01 ? s.costUsd.toFixed(4) : s.costUsd.toFixed(2)}`}</Text>
+              <Text color={theme.dim}>{` ${s.calls}c ${fmtK(s.input)}→${fmtK(s.output)}t ~$${s.costUsd < 0.01 ? s.costUsd.toFixed(4) : s.costUsd.toFixed(2)}`}</Text>
             </Text>
           ))
         )}
@@ -687,7 +687,7 @@ function LogTab({ state, view, rows }: { state: TuiState; view: LogView; rows: n
     const selected = e.id === view.selId;
     lines.push(
       <Text key={e.id} wrap="truncate">
-        <Text dimColor>{selected ? "❱" : " "}</Text>
+        <Text color={theme.dim}>{selected ? "❱" : " "}</Text>
         <Text color={theme.dim}>{` ${fmtLogClock(e.ts)} `}</Text>
         <Text color={logKindColor(e)} bold={selected}>{`${logKind(e)} `}</Text>
         <Text bold={selected}>{clipCells(e.text + logSuffix(e), INNER - 17)}</Text>
@@ -698,22 +698,22 @@ function LogTab({ state, view, rows }: { state: TuiState; view: LogView; rows: n
   return (
     <Box flexDirection="column" flexShrink={0}>
       <Text wrap="truncate">
-        <Text dimColor>{`${charset.h} `}</Text>
+        <Text color={theme.dim}>{`${charset.h} `}</Text>
         <Text bold>{`LOG${view.filter !== "ALL" ? ` · ${view.filter}` : ""}`}</Text>
-        <Text dimColor>{` ${win.maxOffset > 0 ? `${Math.min(filtered.length, win.first + 1)}–${win.first + win.rows.length}/${filtered.length}` : `${filtered.length}`}`}</Text>
+        <Text color={theme.dim}>{` ${win.maxOffset > 0 ? `${Math.min(filtered.length, win.first + 1)}–${win.first + win.rows.length}/${filtered.length}` : `${filtered.length}`}`}</Text>
       </Text>
-      {lines.length === 0 && <Text dimColor>  nothing yet — events land here as they happen</Text>}
+      {lines.length === 0 && <Text color={theme.dim}>  nothing yet — events land here as they happen</Text>}
       {lines}
       {sel && (
         <Box flexDirection="column" flexShrink={0}>
-          <Text dimColor>{`${charset.h} DETAIL ${charset.h.repeat(Math.max(0, INNER - 8))}`}</Text>
+          <Text color={theme.dim}>{`${charset.h} DETAIL ${charset.h.repeat(Math.max(0, INNER - 8))}`}</Text>
           {detailLines.map((l, i) => (
-            <Text key={i} dimColor wrap="truncate">  {l}</Text>
+            <Text key={i} color={theme.dim} wrap="truncate">  {l}</Text>
           ))}
-          <Text dimColor>  Enter full · y copy · Esc close</Text>
+          <Text color={theme.dim}>  Enter full · y copy · Esc close</Text>
         </Box>
       )}
-      <Text dimColor>jk select · f filter · d detail · Enter/F</Text>
+      <Text color={theme.dim}>jk select · f filter · d detail · Enter/F</Text>
     </Box>
   );
 }
