@@ -3,6 +3,40 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.11.5] — 2026-11-29
+
+### Fixed
+
+- **Mermaid flowcharts that do not fit the chat column now still draw, and
+  LR/RL graphs no longer force a sideways picture** (reported on session
+  20261129-170829, v1.11.4): a 21-node `flowchart TD` fan-out (root → 5
+  versions → 3 leaves each) fell through every layered cap/band, strip
+  refused the branching shape, and BOTH redraws degraded to summary boxes
+  ("vẽ không ra chart"); the redraw as `flowchart LR` produced a horizontal
+  chain strip that lost its side edges ("cứ vẽ theo chiều ngang").
+  `markdown/graph.ts` adds two last-resort layout passes: over-wide layers
+  wrap into stacked rows (long words truncate with `…` only in this pass —
+  before, boxes "got taller, not chopped up"), and an LR/RL graph too wide
+  for the pane is transposed to TD/BT (topologically identical, with a
+  visible note) before the strip fallback. Real fan-outs now draw all
+  nodes/edges at ≥48-cell chat columns.
+- **Mermaid node labels paint `theme.text` explicitly** — they were the last
+  bold-only strings riding the terminal default foreground (OSC 10): on
+  terminals that ignore the paint, chart labels went ghost text over the
+  painted background, which read as "the chart is broken" on `mission`.
+- **`mission` palette brightened for legibility** — the T-09d truecolor
+  retune left it perceptually muddy: `brand`/`mermaid`
+  #d183e8→#dd9df2, `dim`/`thinking` #b3abc4→#c8c2d8, `border`
+  #77708c→#8f88a3, `text` #e6e2f0→#efeafd (WCAG AA re-verified against both
+  surfaces in theme.test.mjs).
+
+### Changed
+
+- System prompt (V6 `output`) now pins terminal-safe diagram shape: always
+  `flowchart TD` (never LR/RL), ≤12 nodes, ≤4 children per parent, ≤3-word
+  labels — split big maps into two small diagrams instead of one that
+  degrades to a summary.
+
 ## [1.11.4] — 2026-11-29
 
 ### Fixed
