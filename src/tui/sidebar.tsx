@@ -364,9 +364,12 @@ export function nextSidebarTab(t: SidebarTab): SidebarTab {
 }
 
 export function Sidebar({ state, config, rows, tab = "overview", view = DEFAULT_LOG_VIEW }: { state: TuiState; config: AgentConfig; rows?: number; tab?: SidebarTab; view?: LogView }): React.JSX.Element {
-  // Border top/bottom + the P8 tab-bar row + the 1-row gap under it all sit
-  // inside the box: reserve 4.
-  const avail = rows != null && rows > 0 ? Math.max(8, rows - 4) : Number.POSITIVE_INFINITY;
+  // P8: the frame is left/right │ only — a ─ glyph sits centered in its row,
+  // so a top/bottom border row read as a deep gap above the panel (row height
+  // ≈ 1.8× column width). Without it the panel tone is flush with the rail
+  // divider above and the input row below. Tab-bar row + the 1-row gap under
+  // it sit inside the box: reserve 2.
+  const avail = rows != null && rows > 0 ? Math.max(8, rows - 2) : Number.POSITIVE_INFINITY;
   // P2.2 Phase D: the route packet ticks only while a fresh decision is <~0.7s
   // old. Isolated frame state → only the sidebar re-renders per frame.
   const pulse = usePulse(state.activeRoute?.ts ?? null);
@@ -439,6 +442,8 @@ export function Sidebar({ state, config, rows, tab = "overview", view = DEFAULT_
       <Box
         flexDirection="column"
         borderStyle="single"
+        borderTop={false}
+        borderBottom={false}
         borderColor={theme.border}
         borderBackgroundColor={theme.background}
         backgroundColor={theme.sidebarBg}
@@ -458,6 +463,8 @@ export function Sidebar({ state, config, rows, tab = "overview", view = DEFAULT_
       <Box
         flexDirection="column"
         borderStyle="single"
+        borderTop={false}
+        borderBottom={false}
         borderColor={theme.border}
         borderBackgroundColor={theme.background}
         backgroundColor={theme.sidebarBg}
@@ -480,6 +487,8 @@ export function Sidebar({ state, config, rows, tab = "overview", view = DEFAULT_
     <Box
       flexDirection="column"
       borderStyle="single"
+      borderTop={false}
+      borderBottom={false}
       borderColor={theme.border}
       borderBackgroundColor={theme.background}
       backgroundColor={theme.sidebarBg}

@@ -213,11 +213,11 @@ describe("tui sidebar — height budget (thứ tự gốc, fit gọn)", () => {
     }
   });
 
-  it("terminal thấp (~23 dòng): section dưới không vừa bị BỎ QUA trọn vẹn (không clip nửa chừng)", async () => {
-    // 23 = 22 hàng nội dung như cũ + 1 hàng tab bar P8; tab-gap dưới tab bar
-    // ăn thêm 1 hàng ở các test plan-cap (rows − 4), nhưng ở 23 hàng các
-    // section dưới vốn đã không vừa nên kết quả bỏ qua không đổi.
-    const out = await renderSidebar(busyState(), cfg, 23);
+  it("terminal thấp (~22 dòng): section dưới không vừa bị BỎ QUA trọn vẹn (không clip nửa chừng)", async () => {
+    // P8 frame: border chỉ còn 2 cạnh │ (top/bottom ─ bỏ vì glyph nằm giữa ô
+    // tạo khe sâu) → budget = rows − 2 (tab bar + tab gap). 22 → avail 20:
+    // SESSION(4)+MCP(4)+METRICS(9)=17, PHASES(7)/PLAN/BUILD(4) không vừa.
+    const out = await renderSidebar(busyState(), cfg, 22);
     // Vừa: SESSION + MCP + METRICS. Hết chỗ: PHASES + PLAN + BUILD.
     assert.match(out, /─ SESSION/);
     assert.match(out, /─ MCP/);
@@ -225,12 +225,12 @@ describe("tui sidebar — height budget (thứ tự gốc, fit gọn)", () => {
     assert.ok(!out.includes("─ PHASES"), "PHASES không vừa → bỏ qua, không render nửa section");
     assert.ok(!out.includes("─ PLAN"), "PLAN không vừa → bỏ qua, không render nửa section");
     assert.ok(!out.includes("─ BUILD"), "BUILD không vừa → bỏ qua, không render nửa section");
-    assert.match(out, /└─/, "border dưới vẽ gọn");
+    assert.ok(!out.includes("┌") && !out.includes("└"), "khung P8 không có border trên/dưới");
   });
 
-  it("terminal vừa (~33 dòng): PHASES hiện, PLAN co giãn theo chỗ còn lại", async () => {
-    // 33 = 32 hàng nội dung + 1 hàng tab-gap dưới tab bar (rows − 4).
-    const out = await renderSidebar(busyState(), cfg, 33);
+  it("terminal vừa (~31 dòng): PHASES hiện, PLAN co giãn theo chỗ còn lại", async () => {
+    // 31 → avail 29 (rows − 2): PHASES vừa (24), PLAN cap 1 dòng + "+2 more".
+    const out = await renderSidebar(busyState(), cfg, 31);
     assert.match(out, /─ PHASES/);
     assert.match(out, /─ PLAN/);
     assert.match(out, /1\/3 steps/);
@@ -250,8 +250,8 @@ describe("tui sidebar — height budget (thứ tự gốc, fit gọn)", () => {
       type: "todo",
       items: Array.from({ length: 14 }, (_, i) => ({ content: `step ${i + 1}`, status: i === 0 ? "in_progress" : "pending" })),
     });
-    // 33 = 32 hàng nội dung + 1 hàng tab-gap (rows − 4).
-    const out = await renderSidebar(s, cfg, 33);
+    // 31 → avail 29 (rows − 2): plan 14 items bị cap còn 1 dòng + "+13 more".
+    const out = await renderSidebar(s, cfg, 31);
     assert.match(out, /─ METRICS/, "METRICS vẫn hiện dù plan dài");
     assert.match(out, /steps ▰/, "fuel gauge của METRICS vẫn vẽ");
     assert.match(out, /─ PLAN/);

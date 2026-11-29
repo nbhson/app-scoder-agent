@@ -129,6 +129,11 @@ and avoids increasing startup cost or introducing a browser-only dependency.
   the active background, shifted 10%: lighter on dark surfaces, darker on light
   ones) so its details never read as flat; see [Background overlay & sidebar
   panel](#background-overlay--sidebar-panel)
+- **Frame** — the panel box is ruled `│` on the left/right only (no top/bottom
+  `─`): a horizontal glyph sits centered in a row that is ~1.8× as tall as a
+  column is wide, so a bordered top/bottom read as a deep gap around the panel;
+  without them the tone is flush with the rail divider above and the input row
+  below, matching the section budget (`rows − 2`)
 - **SESSION** — model + workdir (no permission line; permission stays in the header)
 - **METRICS** — step fuel gauge (`▰▰▰▱▱▱▱▱▱▱`), tokens in→out, tok/s, ctx with
   input/limit (pct%), cost, elapsed, guardrail count
