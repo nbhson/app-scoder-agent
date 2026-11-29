@@ -25,6 +25,7 @@
 | `SCODER_NO_WATCH` | — | `1` to disable file watching |
 | `SCODER_PLAIN` | — | `1` for plain (monochrome) output |
 | `SCODER_THEME` | — | Palette name (mission/paper/mono/light/high-contrast/solarized) |
+| `SCODER_BG` | — | TUI background overlay color (ink name / `#hex` / `rgb()` / `ansi256()`); empty = terminal background |
 | `SCODER_NOTIFY` | `1` | `0` disables the desktop notification sent when a run finishes while the terminal is unfocused |
 | `SCODER_NO_MOTION` | — | `1` to disable animations |
 | `SCODER_ANIM` | — | `0` for fully static TUI graphs (no route-packet timers; used by CI) |
@@ -43,6 +44,7 @@ Create `.scoderrc.json` in your project root:
   "apiKey": "sk-...",
   "model": "gpt-4o-mini",
   "theme": "mission",
+  "background": "",
   "notify": true,
   "buildCmd": "npm run build",
   "maxSteps": 40,
@@ -101,6 +103,13 @@ anywhere) or `workspace-write` (writes allowed only in the workspace + `/tmp`):
 The `theme` key picks the TUI palette (`mission` | `paper` | `mono` | `light` |
 `high-contrast` | `solarized`); `.scoder/theme.json` in the project still wins over
 it (it also accepts inline per-color overrides).
+
+The `background` key paints a solid overlay on the TUI root box (an ink color name,
+`#hex`, `rgb()` or `ansi256()`), so the app no longer mirrors the terminal window
+color. Omit it (or `""`) for the default transparent look. Precedence: `--bg` flag >
+`SCODER_BG` env > this key, but `.scoder/theme.json` inline `background` still wins
+over all three; it is ignored when colors are disabled
+(`NO_COLOR` / `SCODER_PLAIN` / `TERM=dumb`). See [tui.md → Background overlay](tui.md).
 
 ## Runtime Limits (`limits`)
 

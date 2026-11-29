@@ -66,6 +66,7 @@ async function main(): Promise<void> {  let args: CliArgs;
     logFile: args.logFile,
     agent: args.agent,
     theme: args.theme,
+    background: args.bg,
   });
 
   // v2: --agent must reference a selectable (mode primary|all) agent.

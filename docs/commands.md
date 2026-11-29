@@ -101,6 +101,7 @@ scoder --no-save -y "run the migration"
 | `/agent` | List/select primary agents (build/plan/review/custom) — **Shift+Tab** cycles the built-ins in the TUI |
 | `/init` | Create an AGENTS.md template in this project |
 | `/theme` | Switch palette (TUI) — persist the default via `theme` in the config file |
+| `/bg` | Paint the app background (TUI) — `/bg <gray\|#262626\|off>`; persist via `background` in the config file or `SCODER_BG` |
 | `/clear` | Reset conversation + agent context |
 | `/compact` | Summarize older history now (manual compaction) |
 | `/btw <question>` | Side question answered from session context — no tools, kept out of history; works while a task runs |

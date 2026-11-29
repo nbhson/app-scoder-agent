@@ -3,7 +3,7 @@
  */
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { getTheme, setActiveTheme, useNamedTheme, THEMES, defaultThemeName } from "../dist/tui/theme.js";
+import { getTheme, setActiveTheme, useNamedTheme, setActiveBackground, resolveBackground, THEMES, theme, defaultThemeName } from "../dist/tui/theme.js";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -111,5 +111,117 @@ describe("config-file theme (rc \"theme\" / --theme)", () => {
     mkdirSync(join(workdir, ".scoder"), { recursive: true });
     writeFileSync(join(workdir, ".scoder", "theme.json"), JSON.stringify({ name: "mono" }));
     assert.equal(getTheme(workdir, "paper").brand, "white");
+  });
+});
+
+describe("T-09b — background overlay (getTheme + configBackground)", () => {
+  it("default: undefined → transparent (mirror terminal)", () => {
+    assert.equal(getTheme(workdir).background, undefined);
+  });
+  it("configBackground (rc/SCODER_BG) áp dụng khi không có theme.json", () => {
+    assert.equal(getTheme(workdir, undefined, "gray").background, "gray");
+  });
+  it("theme.json inline background KHÔNG bị filter k-in-base bỏ mất — thắng configBackground", () => {
+    mkdirSync(join(workdir, ".scoder"), { recursive: true });
+    writeFileSync(join(workdir, ".scoder", "theme.json"), JSON.stringify({ background: "#262626" }));
+    assert.equal(getTheme(workdir, undefined, "gray").background, "#262626");
+  });
+  it("color sai → bỏ qua (về transparent), không crash", () => {
+    assert.equal(getTheme(workdir, undefined, "notacolor").background, undefined);
+  });
+  it("NO_COLOR → background bị tắt", () => {
+    process.env.NO_COLOR = "1";
+    assert.equal(getTheme(workdir, undefined, "gray").background, undefined);
+  });
+});
+
+describe("T-09b — resolveBackground (seam cho phương án B)", () => {
+  it("off/none/empty → color null (transparent)", () => {
+    assert.deepEqual(resolveBackground("off"), { ok: true, color: null });
+    assert.deepEqual(resolveBackground(""), { ok: true, color: null });
+    assert.deepEqual(resolveBackground(undefined), { ok: true, color: null });
+  });
+  it("accept name / hex / rgb / ansi256", () => {
+    for (const c of ["gray", "blackBright", "#262626", "#abc", "rgb(38, 38, 38)", "ansi256(236)"]) {
+      assert.deepEqual(resolveBackground(c), { ok: true, color: c }, c);
+    }
+  });
+  it("invalid → ok:false", () => {
+    assert.equal(resolveBackground("bogus").ok, false);
+    assert.equal(resolveBackground("#12").ok, false);
+  });
+  it("NO_COLOR → ok:false (không in nền)", () => {
+    const r = resolveBackground("gray", { TERM: "xterm-256color", NO_COLOR: "1" });
+    assert.equal(r.ok, false);
+    assert.match(r.error, /colors are disabled/);
+  });
+});
+
+describe("T-09b — setActiveBackground (runtime /bg)", () => {
+  it("paint rồi off; không mutate THEMES", () => {
+    setActiveTheme(THEMES.mission);
+    assert.match(setActiveBackground("gray"), /gray/);
+    assert.equal(THEMES.mission.background, undefined, "palette builtin không bị dirty");
+    assert.match(setActiveBackground("off"), /off/);
+  });
+  it("đổi palette (useNamedTheme) giữ nền đang bật", () => {
+    setActiveTheme(THEMES.mission);
+    setActiveBackground("#262626");
+    useNamedTheme("paper");
+    assert.equal(getActiveBackground(), "#262626");
+  });
+  it("color sai → ERROR notice, nền giữ nguyên", () => {
+    setActiveTheme(THEMES.mission);
+    setActiveBackground("gray");
+    assert.match(setActiveBackground("notacolor"), /^ERROR/);
+    assert.equal(getActiveBackground(), "gray");
+  });
+  it("NO_COLOR → ERROR", () => {
+    setActiveTheme(THEMES.mission);
+    process.env.NO_COLOR = "1";
+    assert.match(setActiveBackground("gray"), /^ERROR/);
+  });
+});
+
+/** Read the live active theme's background via the proxy (`theme`). */
+function getActiveBackground() {
+  return theme.background;
+}
+
+describe("T-09b — CLI --bg flag (parseArgs)", () => {
+  async function load() {
+    const { parseArgs } = await import("../dist/cli/args.js");
+    return parseArgs;
+  }
+  it("--bg gray → args.bg = gray", async () => {
+    const parseArgs = await load();
+    assert.equal(parseArgs(["tui", "--bg", "gray"]).bg, "gray");
+  });
+  it("-bg #262626 (single dash, user's form) → args.bg preserved", async () => {
+    const parseArgs = await load();
+    assert.equal(parseArgs(["tui", "-bg", "#262626"]).bg, "#262626");
+  });
+  it("--bg off accepted (runtime resolves to transparent)", async () => {
+    const parseArgs = await load();
+    assert.equal(parseArgs(["tui", "--bg", "off"]).bg, "off");
+  });
+  it("--bg notacolor → throws (whitelist)", async () => {
+    const parseArgs = await load();
+    assert.throws(() => parseArgs(["tui", "--bg", "boguscolor"]), /Invalid --bg/);
+  });
+  it("--bg without value → throws", async () => {
+    const parseArgs = await load();
+    assert.throws(() => parseArgs(["tui", "--bg"]), /Invalid --bg/);
+  });
+  it("BG_COLOR_NAMES (shared whitelist) là cùng mảng theme.tsx re-export", async () => {
+    const { BG_COLOR_NAMES: shared } = await import("../dist/shared/constants.js");
+    const { BG_COLOR_NAMES: fromTheme } = await import("../dist/tui/theme.js");
+    assert.deepEqual([...shared], [...fromTheme]);
+  });
+  it("scoder tui -m mymodel -bg gray → cả model lẫn bg (lệnh user hỏi)", async () => {
+    const parseArgs = await load();
+    const a = parseArgs(["tui", "-m", "mydmodel", "-bg", "gray"]);
+    assert.equal(a.model, "mydmodel");
+    assert.equal(a.bg, "gray");
   });
 });

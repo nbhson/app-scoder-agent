@@ -1,5 +1,5 @@
 /** CLI argument parsing: CliArgs shape, help text, and the pure parser. */
-import { THEME_NAMES } from "../shared/constants.js";
+import { THEME_NAMES, BG_COLOR_NAMES, isValidBgColor } from "../shared/constants.js";
 
 export interface CliArgs {
   task: string | null;
@@ -15,6 +15,8 @@ export interface CliArgs {
   plain?: boolean;
   highContrast?: boolean;
   theme?: string;
+  /** T-09b: `--bg <color>` — TUI background overlay (name/#hex/rgb/ansi256). */
+  bg?: string;
   agent?: string;
   permission?: string;
   provider?: string;
@@ -79,6 +81,8 @@ OPTIONS
                             Model must support vision. In the TUI use /image <path> instead.
   --theme <name>            TUI palette: mission | paper | mono | light | high-contrast | solarized
                             (env SCODER_THEME, config "theme")
+  --bg <color>              TUI background overlay: an ink color — gray | blackBright | #262626
+                            | rgb(38,38,38) | ansi256(236) | off (env SCODER_BG, config "background")
   --no-save                 Disable session auto-save to .scoder/sessions/
   --log-file                Write a JSONL event log to .scoder/logs/<session>.jsonl
                             (or set SCODER_LOG_FILE=1 / =/path/to/log.jsonl)
@@ -174,6 +178,18 @@ export function parseArgs(argv: string[]): CliArgs {
           throw new Error(`Invalid --theme: ${t} (expected ${THEME_NAMES.join(" | ")})`);
         }
         args.theme = t;
+        break;
+      }
+      case "--bg":
+      case "-bg": {
+        // T-09b: validate against the shared color whitelist (same set the TUI
+        // uses). Empty/missing value is rejected like --theme; off/none is
+        // handled at runtime by resolveBackground, not here.
+        const c = next();
+        if (!c || (!isValidBgColor(c) && c !== "off" && c !== "none")) {
+          throw new Error(`Invalid --bg: ${c} (expected an ink color: name | #hex | rgb(r,g,b) | ansi256(n) | off — e.g. --bg gray or --bg "#262626")`);
+        }
+        args.bg = c;
         break;
       }
       case "--log-file":

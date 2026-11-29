@@ -29,6 +29,28 @@ export const DEFAULT_MODEL_PRICING: ModelPricing = { input: 0.5, output: 1.5 };
  */
 export const THEME_NAMES = ["mission", "paper", "mono", "light", "high-contrast", "solarized"] as const;
 
+/**
+ * T-09b: background overlay validation — shared so BOTH the CLI `--bg` flag
+ * (src/cli/args.ts) and the TUI theme engine (src/tui/theme.tsx) accept the
+ * exact same set of colors. Kept in `shared` because the layer check forbids
+ * cli → tui imports. Mirrors Ink 8's colorize.js input: the 16 ANSI-16 names,
+ * #rgb/#rrggbb hex, rgb(r,g,b) and ansi256(n). chalk is an indirect dep of ink,
+ * so we hardcode the names (chalk v5 foregroundColorNames) rather than import.
+ */
+export const BG_COLOR_NAMES: readonly string[] = [
+  "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
+  "blackBright", "gray", "grey", "redBright", "greenBright", "yellowBright",
+  "blueBright", "magentaBright", "cyanBright", "whiteBright",
+];
+const BG_HEX_RX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+const BG_RGB_RX = /^rgb\(\s?\d{1,3}\s?,\s?\d{1,3}\s?,\s?\d{1,3}\s?\)$/;
+const BG_ANSI256_RX = /^ansi256\(\s?\d{1,3}\s?\)$/;
+
+/** True when `v` is a color Ink will actually paint (name / #hex / rgb() / ansi256()). */
+export function isValidBgColor(v: string): boolean {
+  return BG_COLOR_NAMES.includes(v) || BG_HEX_RX.test(v) || BG_RGB_RX.test(v) || BG_ANSI256_RX.test(v);
+}
+
 /** Approximate list prices, USD per 1M tokens. Longest matching prefix wins. */
 export const MODEL_PRICING: Record<string, ModelPricing> = {
   // OpenAI

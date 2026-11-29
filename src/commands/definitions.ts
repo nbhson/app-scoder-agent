@@ -44,6 +44,7 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
   { name: "/agent", aliases: [], description: "list selectable agents — /agent <name> to switch (idle only; Shift+Tab cycles build/plan/review)", usage: "/agent [name]", visibility: "public", source: "builtin" },
   { name: "/init", aliases: [], description: "create an AGENTS.md template in this project", usage: "/init", visibility: "public", source: "builtin" },
   { name: "/theme", aliases: [], description: "switch palette: /theme <name> — /theme list (mission|paper|mono|light|high-contrast|solarized)", usage: "/theme [name|list]", visibility: "tui-only", source: "builtin" },
+  { name: "/bg", aliases: [], description: "paint the app background (overlay): /bg <color> — gray | blackBright | #262626 | rgb(38,38,38) | ansi256(236); /bg off; persist via .scoderrc \"background\" or SCODER_BG", usage: "/bg [color|off|list]", visibility: "tui-only", source: "builtin" },
   { name: "/clear", aliases: [], description: "clear the conversation and reset agent context", usage: "/clear", visibility: "public", source: "builtin" },
   { name: "/compact", aliases: [], description: "summarize older history now (manual compaction)", usage: "/compact", visibility: "public", source: "builtin" },
   { name: "/btw", aliases: [], description: "side question answered from session context — no tools, kept out of history: /btw <question>", usage: "/btw <question>", visibility: "public", source: "builtin" },

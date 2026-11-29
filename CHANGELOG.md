@@ -33,6 +33,31 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
   - Token budgeting never tokenizes base64: images are estimated at
     `w·h/750` tokens (clamped 1.6k, Anthropic formula) from the data-URL
     prefix only; compaction summaries note `user sent N images`.
+- **Background overlay (`/bg` + `background`)** — optionally paint a solid
+  color on the TUI root box instead of mirroring whatever color the terminal
+  window has (previously the app background was fully transparent — the
+  terminal's own theme showed through everywhere). Handy for a subtle gray
+  veil (`gray`, `blackBright`, `#262626`) or to make the app read distinctly
+  from the surrounding chrome. The value is any Ink color: an ANSI-16 name,
+  `#rgb`/`#rrggbb`, `rgb(r,g,b)` or `ansi256(n)`; Ink propagates it to all
+  child text automatically, so localized backgrounds (diff lines, the active
+  sidebar tab, image previews) still override on top.
+  - Resolution (highest first): inline `background` in `.scoder/theme.json` >
+    `--bg` flag / `SCODER_BG` env > `background` key in the config file > unset.
+    Unset keeps the old transparent behavior byte-for-byte. The whole feature is
+    skipped when colors are disabled (`NO_COLOR`, `SCODER_PLAIN=1`, `TERM=dumb`)
+    so it never emits stray SGR into a plain stream. The `--bg`/`-bg <color>`
+    validator lives in `src/shared/constants.ts` (`BG_COLOR_NAMES`,
+    `isValidBgColor` — same file as `THEME_NAMES`) because the layer check
+    forbids `cli → tui` imports; `theme.tsx` re-exports both unchanged.
+  - Runtime: `/bg <color>` hot-paints the current session, `/bg off` restores,
+    `/bg list` shows the active color + valid names; `/theme` switches keep the
+    chosen overlay. `useNamedTheme`/`setActiveBackground` now copy the palette
+    rather than aliasing `THEMES[...]`, so the builtin table is never mutated.
+  - Seam for a planned "auto" mode: `resolveBackground()` is the single funnel
+    from raw config/command input to the final color, so a follow-up can query
+    the terminal's background via OSC 11 (re-using the DEC 1004 focus hook) and
+    blend a gray at a chosen opacity without touching any caller.
 
 ## [1.8.2] — 2026-11-29
 

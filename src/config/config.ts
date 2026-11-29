@@ -177,6 +177,14 @@ export interface AgentConfig {
    */
   theme?: string;
   /**
+   * T-09b: background overlay painted on the root Box — an ink color name,
+   * #hex, rgb(r,g,b) or ansi256(n). Priority: SCODER_BG env > rc "background";
+   * .scoder/theme.json inline "background" still wins over both. unset/"" =
+   * transparent (app mirrors the terminal's own background). Ignored when
+   * colors are disabled (NO_COLOR / SCODER_PLAIN / TERM=dumb).
+   */
+  background?: string;
+  /**
    * P6: desktop notification when a run finishes while the terminal is not
    * focused (or after a long run). Priority: SCODER_NOTIFY env > rc "notify"
    * > default true. `undefined` also means ON (TUI checks `!== false`).
@@ -261,6 +269,8 @@ interface RcFile {
   reasoning?: "off" | "on";
   /** TUI palette name — mission | paper | mono | light | high-contrast | solarized. */
   theme?: string;
+  /** T-09b: background overlay color (ink name | #hex | rgb() | ansi256()); "" = transparent. */
+  background?: string;
   /** P6: notify when a run finishes unfocused (default true; SCODER_NOTIFY env wins). */
   notify?: boolean;
 }
@@ -911,6 +921,7 @@ export function loadConfig(overrides: Partial<AgentConfig> = {}): AgentConfig {
     localProfile: rc.localProfile,
     modelPricing: mergePricing(buildConfigPricing(customProviders), parsePricing(rc.modelPricing)),
     theme: overrides.theme ?? process.env.SCODER_THEME ?? rc.theme,
+    background: overrides.background ?? process.env.SCODER_BG ?? rc.background,
     notify: process.env.SCODER_NOTIFY != null
       ? /^(1|true)$/.test(process.env.SCODER_NOTIFY)
       : rc.notify ?? true,

@@ -102,9 +102,9 @@ export function TuiApp({ config, initialTask, initialImages }: TuiAppProps): Rea
   const [, bump] = useState(0);
   const bumpFrame = useCallback(() => bump((n) => n + 1), []);
   useEffect(() => {
-    setActiveTheme(getTheme(cfg.workdir, cfg.theme));
+    setActiveTheme(getTheme(cfg.workdir, cfg.theme, cfg.background));
     bumpFrame();
-  }, [cfg.workdir, cfg.theme, bumpFrame]);
+  }, [cfg.workdir, cfg.theme, cfg.background, bumpFrame]);
   const [state, setState] = useState<TuiState>(initialState);
   const [input, setInput] = useState(initialTask ?? "");
   /** Rows scrolled up from the bottom; 0 = follow the newest content. */
@@ -537,7 +537,11 @@ export function TuiApp({ config, initialTask, initialImages }: TuiAppProps): Rea
     // P2.3: diagram_focus events reach memoized markdown blocks through this
     // context (ChatItemView props stay stable; context skips the memo wall).
     <DiagramFocusContext.Provider value={state.diagramFocus}>
-    <Box flexDirection="column" height={rows || 24} flexShrink={0}>
+    {/* T-09b: width tường minh + backgroundColor tô kín root Box (ink
+        render-background fill cả vùng computed). theme.background undefined →
+        transparent như cũ; Text/Box con kế thừa nền qua ink style chain, nên
+        không cần sửa từng component. Nền cục bộ (diff, tab) vẫn override. */}
+    <Box flexDirection="column" width={columns || 80} height={rows || 24} flexShrink={0} backgroundColor={theme.background}>
       <BuildRail state={state} config={cfg} git={gitStatus} />
       {/* Hàng chính: chat bên trái (flexGrow) + Sidebar phải (cố định rộng).
           Clip overflow để BuildRail trên và Input + StatusBar dưới luôn pinned. */}
