@@ -199,7 +199,7 @@ function getActiveBackground() {
 
 describe("T-09c — per-theme default background + derived sidebar panel", () => {
   it("5/6 palette có default nền; mono giữ transparent", () => {
-    const expected = { mission: "#151020", paper: "#f6f3ec", light: "#eaeaea", "high-contrast": "#000000", solarized: "#002b36", mono: undefined };
+    const expected = { mission: "#151020", paper: "#ffffec", light: "#eaeaea", "high-contrast": "#000000", solarized: "#002b36", mono: undefined };
     for (const [name, bg] of Object.entries(expected)) {
       assert.equal(getTheme(workdir, name).background, bg, name);
     }
@@ -228,8 +228,8 @@ describe("T-09c — per-theme default background + derived sidebar panel", () =>
   it("/theme đổi palette khi chưa override → nền của palette MỚI", () => {
     getTheme(workdir); // reset explicitBg
     useNamedTheme("paper");
-    assert.equal(theme.background, "#f6f3ec");
-    assert.ok(theme.sidebarBg && theme.sidebarBg !== "#f6f3ec");
+    assert.equal(theme.background, "#ffffec");
+    assert.ok(theme.sidebarBg && theme.sidebarBg !== "#ffffec");
   });
   it("theme.json inline sidebarBg thắng auto-derivation", () => {
     mkdirSync(join(workdir, ".scoder"), { recursive: true });

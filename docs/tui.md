@@ -370,7 +370,7 @@ which must keep the raw terminal canvas.
 | Palette | Default background | Sidebar panel (derived) |
 |---------|--------------------|-------------------------|
 | `mission` | `#151020` (deep indigo) | lighter, same hue |
-| `paper` | `#f6f3ec` (off-white) | darker, same hue |
+| `paper` | `#ffffec` (ivory) | darker, same hue |
 | `light` | `#eaeaea` (bright gray) | darker, same hue |
 | `high-contrast` | `#000000` (pure black) | lighter, same hue |
 | `solarized` | `#002b36` (base03) | lighter, same hue |

@@ -97,7 +97,7 @@ const PAPER: Theme = {
   user: "#26221c", dim: "#675e53", border: "#827a6b",
   mermaid: "#7c3dc4", thinking: "#675e53", code: "#0d6e37", table: "#0a6785",
   text: "#26221c",
-  background: "#f6f3ec",
+  background: "#ffffec",
 };
 
 const MONO: Theme = {
