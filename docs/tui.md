@@ -357,9 +357,13 @@ the background/panel surfaces are truecolor.
 
 Box **borders are painted too**: Ink styles border glyphs from a dedicated
 `borderBackgroundColor` (it does not fall back to the box background), so every
-bordered surface passes `borderBackgroundColor` (the sidebar uses its panel color,
-everything else the main background). The only cells that still show the terminal
-color are outside the app's own rectangle — the terminal window padding/margins.
+bordered surface passes `borderBackgroundColor={theme.background}`. The border
+ring deliberately keeps the **main** background — even around the sidebar — so
+the panel tone starts flush *inside* the border line instead of bleeding half a
+cell outside it (a border glyph sits centered in its cell; coloring that cell
+with the panel tone would read as padding around the frame). The only cells
+that still show the terminal color are outside the app's own rectangle — the
+terminal window padding/margins.
 
 Resolution order for the background (highest first): inline `background` in
 `.scoder/theme.json` > `--bg` flag / `SCODER_BG` env / `background` key in the

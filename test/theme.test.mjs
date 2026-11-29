@@ -3,7 +3,7 @@
  */
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { getTheme, setActiveTheme, useNamedTheme, setActiveBackground, resolveBackground, THEMES, theme, defaultThemeName } from "../dist/tui/theme.js";
+import { getTheme, setActiveTheme, useNamedTheme, setActiveBackground, resolveBackground, parseColor, derivePanelBg, THEMES, theme, defaultThemeName } from "../dist/tui/theme.js";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,7 +21,9 @@ let savedCapsEnv = {};
 
 beforeEach(() => {
   workdir = mkdtempSync(join(tmpdir(), "t09-"));
-  setActiveTheme(THEMES.mission);
+  // getTheme() (chứ KHÔNG setActiveTheme(THEMES.mission)) reset cả explicitBg
+  // (module state của T-09c) — tránh leak override giữa các test.
+  setActiveTheme(getTheme(workdir));
   for (const k of CAPS_ENV) savedCapsEnv[k] = process.env[k];
   for (const k of CAPS_ENV) delete process.env[k];
   process.env.TERM = "xterm-256color";
@@ -115,8 +117,8 @@ describe("config-file theme (rc \"theme\" / --theme)", () => {
 });
 
 describe("T-09b — background overlay (getTheme + configBackground)", () => {
-  it("default: undefined → transparent (mirror terminal)", () => {
-    assert.equal(getTheme(workdir).background, undefined);
+  it("default theo theme (T-09c): mission có #151020", () => {
+    assert.equal(getTheme(workdir).background, "#151020");
   });
   it("configBackground (rc/SCODER_BG) áp dụng khi không có theme.json", () => {
     assert.equal(getTheme(workdir, undefined, "gray").background, "gray");
@@ -126,8 +128,8 @@ describe("T-09b — background overlay (getTheme + configBackground)", () => {
     writeFileSync(join(workdir, ".scoder", "theme.json"), JSON.stringify({ background: "#262626" }));
     assert.equal(getTheme(workdir, undefined, "gray").background, "#262626");
   });
-  it("color sai → bỏ qua (về transparent), không crash", () => {
-    assert.equal(getTheme(workdir, undefined, "notacolor").background, undefined);
+  it("color sai → bỏ qua, rơi về default của theme, không crash", () => {
+    assert.equal(getTheme(workdir, undefined, "notacolor").background, "#151020");
   });
   it("NO_COLOR → background bị tắt", () => {
     process.env.NO_COLOR = "1";
@@ -159,10 +161,11 @@ describe("T-09b — resolveBackground (seam cho phương án B)", () => {
 
 describe("T-09b — setActiveBackground (runtime /bg)", () => {
   it("paint rồi off; không mutate THEMES", () => {
-    setActiveTheme(THEMES.mission);
+    setActiveTheme(getTheme(workdir));
     assert.match(setActiveBackground("gray"), /gray/);
-    assert.equal(THEMES.mission.background, undefined, "palette builtin không bị dirty");
+    assert.equal(THEMES.mission.background, "#151020", "palette builtin không bị dirty");
     assert.match(setActiveBackground("off"), /off/);
+    assert.equal(getActiveBackground(), undefined, "off thắng default → transparent");
   });
   it("đổi palette (useNamedTheme) giữ nền đang bật", () => {
     setActiveTheme(THEMES.mission);
@@ -187,6 +190,59 @@ describe("T-09b — setActiveBackground (runtime /bg)", () => {
 function getActiveBackground() {
   return theme.background;
 }
+
+describe("T-09c — per-theme default background + derived sidebar panel", () => {
+  it("5/6 palette có default nền; mono giữ transparent", () => {
+    const expected = { mission: "#151020", paper: "#f6f3ec", light: "#eaeaea", "high-contrast": "#000000", solarized: "#002b36", mono: undefined };
+    for (const [name, bg] of Object.entries(expected)) {
+      assert.equal(getTheme(workdir, name).background, bg, name);
+    }
+  });
+  it("sidebarBg tự dẫn xuất: nền tối → panel SÁNG hơn", () => {
+    const t = getTheme(workdir); // mission
+    assert.ok(t.sidebarBg && /^#[0-9a-f]{6}$/.test(t.sidebarBg), "panel là hex");
+    const sum = (c) => c.reduce((a, b) => a + b, 0);
+    assert.ok(sum(parseColor(t.sidebarBg)) > sum(parseColor(t.background)), "panel nhạt hơn nền tối");
+  });
+  it("sidebarBg tự dẫn xuất: nền sáng (gray) → panel ĐẬM hơn", () => {
+    const t = getTheme(workdir, undefined, "gray");
+    const sum = (c) => c.reduce((a, b) => a + b, 0);
+    assert.ok(sum(parseColor(t.sidebarBg)) < sum(parseColor("#7f7f7f")), "panel đậm hơn nền sáng");
+  });
+  it('"off" tường minh: thắng default và giữ nguyên qua /theme', () => {
+    assert.equal(getTheme(workdir, undefined, "off").background, undefined);
+    setActiveBackground("off");
+    useNamedTheme("paper");
+    assert.equal(theme.background, undefined);
+    assert.equal(theme.sidebarBg, undefined);
+  });
+  it('"" (value trống trong rc) = chưa đặt → rơi về default theme', () => {
+    assert.equal(getTheme(workdir, undefined, "").background, "#151020");
+  });
+  it("/theme đổi palette khi chưa override → nền của palette MỚI", () => {
+    getTheme(workdir); // reset explicitBg
+    useNamedTheme("paper");
+    assert.equal(theme.background, "#f6f3ec");
+    assert.ok(theme.sidebarBg && theme.sidebarBg !== "#f6f3ec");
+  });
+  it("theme.json inline sidebarBg thắng auto-derivation", () => {
+    mkdirSync(join(workdir, ".scoder"), { recursive: true });
+    writeFileSync(join(workdir, ".scoder", "theme.json"), JSON.stringify({ background: "#262626", sidebarBg: "#333333" }));
+    assert.equal(getTheme(workdir).sidebarBg, "#333333");
+  });
+  it("NO_COLOR → cả background lẫn sidebarBg off", () => {
+    process.env.NO_COLOR = "1";
+    const t = getTheme(workdir);
+    assert.equal(t.background, undefined);
+    assert.equal(t.sidebarBg, undefined);
+  });
+  it("/bg màu tường minh → sidebar tự đổi theo (derivePanelBg)", () => {
+    setActiveTheme(getTheme(workdir));
+    const notice = setActiveBackground("#f0f0f0");
+    assert.match(notice, /sidebar #/);
+    assert.equal(theme.sidebarBg, derivePanelBg("#f0f0f0"));
+  });
+});
 
 describe("T-09b — CLI --bg flag (parseArgs)", () => {
   async function load() {
