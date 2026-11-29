@@ -176,6 +176,7 @@ function DiffItemView({ item, width }: { item: Extract<ChatItem, { kind: "diff" 
       flexDirection="column"
       borderStyle={boxBorderStyle()}
       borderColor={theme.border}
+      borderBackgroundColor={theme.background}
       paddingX={1}
       marginTop={1}
       marginLeft={1}
@@ -312,6 +313,7 @@ export const ChatItemView = memo(function ChatItemView({ item, width }: { item: 
           <Box
             borderStyle="single"
             borderColor={theme.user}
+            borderBackgroundColor={theme.background}
             borderLeft={true}
             borderRight={false}
             borderTop={false}

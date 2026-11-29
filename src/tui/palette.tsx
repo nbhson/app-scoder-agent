@@ -196,7 +196,7 @@ export function Palette({ agents, custom, onInvoke, onClose }: PaletteProps): Re
   });
 
   return (
-    <Box flexDirection="column" borderStyle={boxBorderStyle()} borderColor={theme.accent} paddingX={1} flexShrink={0}>
+    <Box flexDirection="column" borderStyle={boxBorderStyle()} borderColor={theme.accent} borderBackgroundColor={theme.background} paddingX={1} flexShrink={0}>
       <Text>
         <Text color={theme.accent} bold>⌕ </Text>
         <Text>{query}</Text>

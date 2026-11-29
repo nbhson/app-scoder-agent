@@ -90,6 +90,7 @@ export function BuildRail({ state, config, git = null }: { state: TuiState; conf
     <Box
       borderStyle={dividerBorderStyle()}
       borderColor={theme.border}
+      borderBackgroundColor={theme.background}
       borderTop={false}
       borderLeft={false}
       borderRight={false}
@@ -322,6 +323,7 @@ export function StatusBar({ state, scroll, selectMode = false, sidebarTab = "ove
     <Box
       borderStyle={dividerBorderStyle()}
       borderColor={theme.border}
+      borderBackgroundColor={theme.background}
       borderBottom={false}
       borderLeft={false}
       borderRight={false}

@@ -82,7 +82,7 @@ export function SessionPicker({ workdir, onSelect, onClose }: SessionPickerProps
 
   if (sessions.length === 0) {
     return (
-      <Box flexDirection="column" width={cols} borderStyle={boxBorderStyle()} borderColor={theme.brand} paddingX={1} paddingY={1}>
+      <Box flexDirection="column" width={cols} borderStyle={boxBorderStyle()} borderColor={theme.brand} borderBackgroundColor={theme.background} paddingX={1} paddingY={1}>
         <Text color={theme.brand} bold>
           ← saved sessions
         </Text>
@@ -93,7 +93,7 @@ export function SessionPicker({ workdir, onSelect, onClose }: SessionPickerProps
   }
 
   return (
-    <Box flexDirection="column" width={cols} borderStyle={boxBorderStyle()} borderColor={theme.brand} paddingX={1} paddingY={1}>
+    <Box flexDirection="column" width={cols} borderStyle={boxBorderStyle()} borderColor={theme.brand} borderBackgroundColor={theme.background} paddingX={1} paddingY={1}>
       {/* Header: title trái, count phải — span toàn chiều ngang */}
       <Box justifyContent="space-between" marginBottom={1}>
         <Text color={theme.brand} bold>

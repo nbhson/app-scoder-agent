@@ -335,6 +335,12 @@ such as diff lines and the active sidebar tab still win on top of it. This is
 an easy way to add a subtle gray veil (e.g. `gray`, `blackBright`, `#262626`) or
 any color that makes the app stand out from the surrounding terminal chrome.
 
+Box **borders are painted too**: Ink styles border glyphs from a dedicated
+`borderBackgroundColor` (it does not fall back to the box background), so every
+bordered surface in the TUI passes `borderBackgroundColor={theme.background}`.
+The only cells that still show the terminal color are outside the app's own
+rectangle — the terminal window padding/margins.
+
 Resolution order (highest first): inline `background` in `.scoder/theme.json` >
 `--bg` flag / `SCODER_BG` env / `background` key in the config file (same
 precedence as the palette: flag > env > rc) > unset (transparent). The

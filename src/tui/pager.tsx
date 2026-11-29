@@ -140,7 +140,7 @@ export function Pager({ sources, startIndex, wheelRef, onSave, onClose }: PagerP
 
   if (!source) {
     return (
-      <Box borderStyle={boxBorderStyle()} borderColor={theme.accent} paddingX={1} flexShrink={0}>
+      <Box borderStyle={boxBorderStyle()} borderColor={theme.accent} borderBackgroundColor={theme.background} paddingX={1} flexShrink={0}>
         <Text dimColor>nothing to show yet — Esc to close</Text>
       </Box>
     );
@@ -155,6 +155,7 @@ export function Pager({ sources, startIndex, wheelRef, onSave, onClose }: PagerP
         flexDirection="column"
         borderStyle={boxBorderStyle()}
         borderColor={theme.accent}
+        borderBackgroundColor={theme.background}
         paddingX={1}
         flexGrow={1}
         minHeight={0}

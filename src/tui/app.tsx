@@ -687,6 +687,7 @@ export function TuiApp({ config, initialTask, initialImages }: TuiAppProps): Rea
           flexDirection="column"
           borderStyle={boxBorderStyle()}
           borderColor={theme.dim}
+          borderBackgroundColor={theme.background}
           paddingX={1}
           paddingY={1}
           overflow="hidden"

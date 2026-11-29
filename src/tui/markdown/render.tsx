@@ -276,7 +276,7 @@ function CodeBlock({ lang, lines, width }: { lang: string; lines: string[]; widt
   });
 
   return (
-    <Box flexDirection="column" borderStyle={boxBorderStyle()} borderColor={theme.border} paddingX={1} marginTop={1}>
+    <Box flexDirection="column" borderStyle={boxBorderStyle()} borderColor={theme.border} borderBackgroundColor={theme.background} paddingX={1} marginTop={1}>
       {lang && <Text dimColor bold>{lang}</Text>}
       {lines.length === 0 ? <Text dimColor>(empty)</Text> : elements}
       {lines.length > MAX_CODE_LINES && (
