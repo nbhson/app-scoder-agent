@@ -440,7 +440,8 @@ export function Sidebar({ state, config, rows, tab = "overview", view = DEFAULT_
         flexDirection="column"
         borderStyle="single"
         borderColor={theme.border}
-        borderBackgroundColor={theme.background}
+        borderBackgroundColor={theme.sidebarBg ?? theme.background}
+        backgroundColor={theme.sidebarBg}
         width={SIDEBAR_WIDTH}
         paddingX={1}
         flexShrink={0}
@@ -458,7 +459,8 @@ export function Sidebar({ state, config, rows, tab = "overview", view = DEFAULT_
         flexDirection="column"
         borderStyle="single"
         borderColor={theme.border}
-        borderBackgroundColor={theme.background}
+        borderBackgroundColor={theme.sidebarBg ?? theme.background}
+        backgroundColor={theme.sidebarBg}
         width={SIDEBAR_WIDTH}
         paddingX={1}
         flexShrink={0}
@@ -479,7 +481,8 @@ export function Sidebar({ state, config, rows, tab = "overview", view = DEFAULT_
       flexDirection="column"
       borderStyle="single"
       borderColor={theme.border}
-      borderBackgroundColor={theme.background}
+      borderBackgroundColor={theme.sidebarBg ?? theme.background}
+      backgroundColor={theme.sidebarBg}
       width={SIDEBAR_WIDTH}
       paddingX={1}
       flexShrink={0}

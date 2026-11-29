@@ -82,7 +82,8 @@ OPTIONS
   --theme <name>            TUI palette: mission | paper | mono | light | high-contrast | solarized
                             (env SCODER_THEME, config "theme")
   --bg <color>              TUI background overlay: an ink color — gray | blackBright | #262626
-                            | rgb(38,38,38) | ansi256(236) | off (env SCODER_BG, config "background")
+                            | rgb(38,38,38) | ansi256(236) | off; unset = the palette's own
+                            background (env SCODER_BG, config "background")
   --no-save                 Disable session auto-save to .scoder/sessions/
   --log-file                Write a JSONL event log to .scoder/logs/<session>.jsonl
                             (or set SCODER_LOG_FILE=1 / =/path/to/log.jsonl)

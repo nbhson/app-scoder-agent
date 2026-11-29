@@ -1,6 +1,6 @@
 # scoder — Autonomous Coding Agent CLI
 
-**Current version: 1.9.1**
+**Current version: 1.10.0**
 
 [![CI](https://github.com/nbhson/app-scoder-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/nbhson/app-scoder-agent/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -111,7 +111,7 @@ Safety defaults:
 | `SCODER_MAX_STEPS` | `40` | Max loop iterations before giving up |
 | `SCODER_PERMISSION` | `auto` | Permission mode: `auto` \| `ask` \| `readonly` |
 | `SCODER_THEME` | auto-detected | TUI palette: `mission` \| `paper` \| `mono` \| `light` \| `high-contrast` \| `solarized` |
-| `SCODER_BG` | unset | TUI background overlay (ink color name / `#hex` / `rgb()` / `ansi256()`); unset = terminal background |
+| `SCODER_BG` | unset | TUI background overlay (ink color name / `#hex` / `rgb()` / `ansi256()`); unset = palette default; `off` = transparent |
 | `SCODER_STREAM` | `1` | `0` to disable streaming LLM output |
 | `SCODER_RETRY_LADDER_MS` | `10000,30000,60000,180000,300000,600000` | Comma-separated escalating retry waits for transient LLM failures |
 | `SCODER_SERVER_TOKEN` | auto-generated | `scoder serve` only: bearer token every request must send (auth is never optional) |
@@ -151,7 +151,7 @@ Machine-wide defaults shared by **all** projects: `mcpServers`, `model`, `baseUr
 | `provider` | auto-detected | `"openai"` \| `"anthropic"` selector **or** an opencode-style provider block `{ "box-api": { npm, name, options:{baseURL, apiKey}, models:{…} } }` — see [docs/configuration.md](docs/configuration.md#custom-providers--models-opencode-style-provider-block) |
 | `permission` | `auto` | `auto` \| `ask` \| `readonly` |
 | `theme` | auto-detected | TUI palette: `mission` \| `paper` \| `mono` \| `light` \| `high-contrast` \| `solarized` (project `.scoder/theme.json` still wins — it also allows inline color overrides) |
-| `background` | unset | TUI background overlay painted on the root box — ink color name / `#hex` / `rgb()` / `ansi256()`; unset = mirror the terminal window color. Ignored when `NO_COLOR`/`SCODER_PLAIN`/`TERM=dumb` |
+| `background` | unset | TUI background overlay painted on the root box — ink color name / `#hex` / `rgb()` / `ansi256()`; unset = palette default (each theme ships its own background + auto-toned sidebar panel), `off` = mirror the terminal window color. Ignored when `NO_COLOR`/`SCODER_PLAIN`/`TERM=dumb` |
 | `mcpServers` | — | MCP servers — stdio (`command`) hoặc HTTP (`url`) (see below) |
 | `permissions` | — | `{ mode, allowCommands, denyCommands }` |
 
@@ -268,7 +268,7 @@ Read the current diff. Check for: null derefs, injection risks, ...
 | `/agent` | list/select primary agents (build/plan/review/custom) — **Shift+Tab** cycles the 3 built-ins in the TUI |
 | `/init` | create an AGENTS.md template in this project |
 | `/theme` | switch palette (TUI) — persisted via `theme` in the config file |
-| `/bg` | paint the app background overlay (TUI) — `/bg <color\|off\|list>`; persisted via `background` in the config file / `SCODER_BG` |
+| `/bg` | paint the app background overlay (TUI) — `/bg <color\|off\|list>`; empty = palette default, every theme ships one and the sidebar re-derives its tone from it; persisted via `background` in the config file / `SCODER_BG` |
 | `/clear` | reset conversation + agent context |
 | `/compact` | summarize older history now (manual compaction) |
 | `/btw <question>` | side question answered from session context — no tools, never added to history; works while a task runs (bare `/btw` replays the last answer) |
@@ -443,7 +443,7 @@ Features:
 - **Header row 2** — (no longer present; phase breadcrumb + metrics moved into the sidebar / status bar to avoid duplication)
 - **Diff cards** (`✎`) — every file write/edit renders as a unified diff (`+` green / `-` red / `@@` cyan hunk headers); the same diff also flows out of the HTTP SSE stream
 - **Status bar** — model, token usage (input/output/cached), scroll position, keybind hints
-- **Slash commands** — `/help`, `/clear`, `/compact`, `/btw`, `/cost`, `/model`, `/router`, `/skill`, `/mcp`, `/permission` (identical to the REPL; `/theme`, `/bg`, `/log` and `/shortcut` are TUI-only). `/theme` switches for the current session only — to persist a palette, set `theme` in `.scoderrc.json` / `~/.scoder/config.json`, `SCODER_THEME`, or `.scoder/theme.json`. `/bg <color>` likewise sets a background overlay (any ink color name, `#hex`, `rgb()` or `ansi256()`) over the terminal's own background — persist via `background` / `SCODER_BG`; `/bg off` returns to transparent
+- **Slash commands** — `/help`, `/clear`, `/compact`, `/btw`, `/cost`, `/model`, `/router`, `/skill`, `/mcp`, `/permission` (identical to the REPL; `/theme`, `/bg`, `/log` and `/shortcut` are TUI-only). `/theme` switches for the current session only — to persist a palette, set `theme` in `.scoderrc.json` / `~/.scoder/config.json`, `SCODER_THEME`, or `.scoder/theme.json`. Each palette ships its own background (with the sidebar auto-toned from it); `/bg <color>` overrides that for the session (any ink color name, `#hex`, `rgb()` or `ansi256()`) — persist via `background` / `SCODER_BG`; `/bg off` returns to the transparent terminal mirror
 - **Multi-turn** — keep typing follow-ups after a task finishes; the conversation context carries over (same as the REPL)
 - **Scrollback** — `PageUp`/`PageDown` page in 0.8-viewport steps, `Home`/`End` jump to top/bottom, `Esc` returns to the live tail (press again to abort); rendering is capped at the last 200 items for smooth scrolling on long runs
 - **Keybinds** — `Enter` send · `Shift+Enter` newline (multi-line input) · `Shift+Tab` cycle agent build→plan→review · `Shift+P` cycle permission auto→ask→readonly (input empty) · `PageUp`/`PageDown` scroll · `Esc` reset scroll / abort · `Ctrl+O` toggle select mode (releases mouse tracking so you can drag-highlight chat text and copy it with `Cmd+C`/`Ctrl+C`) · `Ctrl+C` quit. `Shift+Enter` needs a terminal that reports modified Enter (kitty keyboard protocol — auto-detected at startup; iTerm2-style `\n`, `Alt+Enter` and `Ctrl+J` work everywhere)
@@ -544,7 +544,7 @@ scoder --help | --version     Help and version
 | `--plain` | Plain (monochrome) output |
 | `--high-contrast` | High-contrast theme |
 | `--theme <name>` | TUI palette: mission \| paper \| mono \| light \| high-contrast \| solarized (env `SCODER_THEME`, config `theme`) |
-| `--bg <color>` | TUI background overlay: ink color name \| `#hex` \| `rgb(r,g,b)` \| `ansi256(n)` \| `off` (env `SCODER_BG`, config `background`) |
+| `--bg <color>` | TUI background overlay: ink color name \| `#hex` \| `rgb(r,g,b)` \| `ansi256(n)` \| `off`; unset = palette default (env `SCODER_BG`, config `background`) |
 | `--log-file` | Write a structured JSONL event log to `.scoder/logs/` |
 | `--port <n>` | (`serve`) TCP port, `0` = random free port |
 | `--host <addr>` | (`serve`) Bind address (default `127.0.0.1`) |

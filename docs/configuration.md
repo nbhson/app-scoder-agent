@@ -25,7 +25,7 @@
 | `SCODER_NO_WATCH` | — | `1` to disable file watching |
 | `SCODER_PLAIN` | — | `1` for plain (monochrome) output |
 | `SCODER_THEME` | — | Palette name (mission/paper/mono/light/high-contrast/solarized) |
-| `SCODER_BG` | — | TUI background overlay color (ink name / `#hex` / `rgb()` / `ansi256()`); empty = terminal background |
+| `SCODER_BG` | — | TUI background overlay color (ink name / `#hex` / `rgb()` / `ansi256()`); empty = palette default; `off` = transparent |
 | `SCODER_NOTIFY` | `1` | `0` disables the desktop notification sent when a run finishes while the terminal is unfocused |
 | `SCODER_NO_MOTION` | — | `1` to disable animations |
 | `SCODER_ANIM` | — | `0` for fully static TUI graphs (no route-packet timers; used by CI) |
@@ -106,10 +106,13 @@ it (it also accepts inline per-color overrides).
 
 The `background` key paints a solid overlay on the TUI root box (an ink color name,
 `#hex`, `rgb()` or `ansi256()`), so the app no longer mirrors the terminal window
-color. Omit it (or `""`) for the default transparent look. Precedence: `--bg` flag >
-`SCODER_BG` env > this key, but `.scoder/theme.json` inline `background` still wins
-over all three; it is ignored when colors are disabled
-(`NO_COLOR` / `SCODER_PLAIN` / `TERM=dumb`). See [tui.md → Background overlay](tui.md).
+color. Each palette also ships its **own default background** (e.g. `mission` →
+`#151020`), and the right-hand sidebar gets an auto-derived panel tone from it
+(same hue, ±10% lightness). Omit the key (or `""`) to use the palette default;
+`"off"` forces transparent. Precedence: `--bg` flag > `SCODER_BG` env > this key,
+but `.scoder/theme.json` inline `background` still wins over all three; it is
+ignored when colors are disabled (`NO_COLOR` / `SCODER_PLAIN` / `TERM=dumb`).
+See [tui.md → Background overlay & sidebar panel](tui.md).
 
 ## Runtime Limits (`limits`)
 

@@ -11,7 +11,7 @@ import { dispatchCommand } from "../../commands/registry.js";
 import { parseSlashCommand } from "../../commands/definitions.js";
 import { detectPastedImagePath, loadImageAttachment, captureClipboardAttachment, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_MESSAGE } from "../../media/attach.js";
 import { applyEvent, type TuiState } from "../state.js";
-import { THEMES, useNamedTheme, setActiveBackground, theme, BG_COLOR_NAMES } from "../theme.js";
+import { THEMES, useNamedTheme, setActiveBackground, theme } from "../theme.js";
 
 export function useSubmit(deps: {
   cfg: AgentConfig;
@@ -202,7 +202,7 @@ export function useSubmit(deps: {
           const arg = slash.arg.trim();
           if (!arg || arg === "list") {
             pushNotice(
-              `bg: ${theme.background ?? "terminal (default)"} — /bg <gray|blackBright|#262626|rgb(38,38,38)|ansi256(236)|off>; persist via .scoderrc "background" or SCODER_BG; names: ${BG_COLOR_NAMES.join(", ")}`,
+              `bg: ${theme.background ?? "terminal (default)"} · sidebar: ${theme.sidebarBg ?? "same"} (auto-toned) — /bg <gray|blackBright|#262626|rgb(38,38,38)|ansi256(236)|off>; persist via .scoderrc "background" or SCODER_BG`,
               "info",
             );
             return;

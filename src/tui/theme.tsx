@@ -7,12 +7,17 @@
  * names only (16-color safe). getTheme(workdir, cfg.theme) resolves once per
  * TUI mount — no hot reload (ponytail: add FS-watch when a use-case appears).
  *
- * T-09b: optional `background` overlay — a solid Ink color painted on the root
- * Box so the app no longer mirrors whatever color the terminal window has.
- * Default UNSET (fully transparent, current behavior). Sources (highest first):
- * theme.json inline > SCODER_BG env / rc "background" (folded into
- * configBackground) > /bg command (runtime). Ignored when colors are disabled
- * (NO_COLOR / SCODER_PLAIN / TERM=dumb).
+ * T-09b/c: optional `background` overlay + derived sidebar panel.
+ * - Each palette ships its own default background (truecolor hex — deliberate,
+ *   so the surface does NOT drift with the terminal's ANSI palette; mono
+ *   ships none). Sources (highest first): theme.json inline > SCODER_BG /
+ *   --bg / rc "background" > palette default. ""/unset = fall back to default;
+ *   "off"/"none" = explicit transparent (beats the default).
+ * - `sidebarBg` (right rail) is auto-derived: same hue, shifted 10% — panel
+ *   LIGHTENS on dark surfaces, DARKENS on light ones (always-visible detail).
+ *   theme.json inline `sidebarBg` overrides the derivation.
+ * - Ignored entirely when colors are disabled (NO_COLOR / SCODER_PLAIN /
+ *   TERM=dumb).
  */
 import React from "react";
 import { Text } from "ink";
@@ -39,20 +44,40 @@ export interface Theme {
   /**
    * T-09b: solid color painted on the root Box (see resolveBackground).
    * undefined = transparent — the app mirrors the terminal's own background.
+   * Each palette ships its own default (T-09c); explicit user sources
+   * (--bg / SCODER_BG / rc / theme.json inline) still win; "off" forces
+   * transparent even when the palette defines one.
    */
   background?: string;
+  /**
+   * T-09c: sidebar panel color — same hue as `background`, shifted for
+   * contrast. Derived by derivePanelBg() unless theme.json sets it inline.
+   * undefined = sidebar shares the main background.
+   */
+  sidebarBg?: string;
 }
 
+// T-09c: per-theme default backgrounds (truecolor hex — deliberate: hex is
+// stable, while the ANSI-16 *names* the foregrounds use are mapped by the
+// terminal itself and drift with its palette/light-dark mode). chalk degrades
+// the hex to the nearest color on ≤256-color terminals. solarized uses the
+// official base03; paper/light stay warm/neutral off-whites to match their
+// dark foregrounds (dim=blackBright is unreadable on white-black combos);
+// high-contrast gets pure black (whiteBright foregrounds peak on #000).
+// MONO intentionally ships NO background — it is the fallback palette for
+// NO_COLOR / dumb terminals, and those users must keep the raw terminal canvas.
 const MISSION: Theme = {
   brand: "magenta", accent: "cyan", success: "green", error: "red", warn: "yellow",
   user: "blue", dim: "gray", border: "gray",
   mermaid: "magentaBright", thinking: "gray", code: "green", table: "cyan",
+  background: "#151020",
 };
 
 const PAPER: Theme = {
   brand: "blue", accent: "blue", success: "green", error: "red", warn: "yellow",
   user: "black", dim: "gray", border: "gray",
   mermaid: "magentaBright", thinking: "gray", code: "green", table: "cyan",
+  background: "#f6f3ec",
 };
 
 const MONO: Theme = {
@@ -65,18 +90,21 @@ const LIGHT: Theme = {
   brand: "magentaBright", accent: "cyanBright", success: "greenBright", error: "redBright",
   warn: "yellowBright", user: "blueBright", dim: "blackBright", border: "blackBright",
   mermaid: "magentaBright", thinking: "gray", code: "greenBright", table: "cyanBright",
+  background: "#eaeaea",
 };
 
 const HIGH_CONTRAST: Theme = {
   brand: "whiteBright", accent: "cyanBright", success: "greenBright", error: "redBright",
   warn: "yellowBright", user: "whiteBright", dim: "white", border: "whiteBright",
   mermaid: "magentaBright", thinking: "whiteBright", code: "greenBright", table: "cyanBright",
+  background: "#000000",
 };
 
 const SOLARIZED: Theme = {
   brand: "magentaBright", accent: "cyanBright", success: "greenBright", error: "redBright",
   warn: "yellowBright", user: "blueBright", dim: "gray", border: "gray",
   mermaid: "magentaBright", thinking: "gray", code: "greenBright", table: "cyanBright",
+  background: "#002b36",
 };
 
 export const THEMES: Record<string, Theme> = {
@@ -127,6 +155,57 @@ export function resolveBackground(
   return { ok: true, color: v };
 }
 
+// ── T-09c: color parsing + sidebar panel derivation ────────────────────────
+/** 16-color ANSI → RGB, theo bảng ansi-styles (chuẩn de-facto bên JS). */
+const ANSI16_RGB: readonly (readonly [number, number, number])[] = [
+  [0, 0, 0], [128, 0, 0], [0, 128, 0], [128, 128, 0], [0, 0, 128], [128, 0, 128], [0, 128, 128], [192, 192, 192],
+  [128, 128, 128], [255, 0, 0], [0, 255, 0], [255, 255, 0], [0, 0, 255], [255, 0, 255], [0, 255, 255], [255, 255, 255],
+];
+const ANSI16_INDEX: Record<string, number> = {
+  black: 0, red: 1, green: 2, yellow: 3, blue: 4, magenta: 5, cyan: 6, white: 7,
+  blackBright: 8, gray: 8, grey: 8, redBright: 9, greenBright: 10, yellowBright: 11,
+  blueBright: 12, magentaBright: 13, cyanBright: 14, whiteBright: 15,
+};
+const CUBE = [0, 95, 135, 175, 215, 255];
+
+/** Parse mọi input nền hợp lệ (isValidBgColor) → [r,g,b]; không parse được → null. */
+export function parseColor(v: string): readonly [number, number, number] | null {
+  if (v in ANSI16_INDEX) return ANSI16_RGB[ANSI16_INDEX[v]];
+  const hex = /^#(?:([0-9a-fA-F]{3})|([0-9a-fA-F]{6}))$/.exec(v);
+  if (hex) {
+    const h = hex[1] ?? hex[2];
+    const c = (i: number): number => h.length === 3 ? parseInt(h[i], 16) * 17 : parseInt(h.slice(i * 2, i * 2 + 2), 16);
+    return [c(0), c(1), c(2)];
+  }
+  const rgb = /^rgb\(\s?(\d{1,3})\s?,\s?(\d{1,3})\s?,\s?(\d{1,3})\s?\)$/.exec(v);
+  if (rgb) return [Math.min(255, +rgb[1]), Math.min(255, +rgb[2]), Math.min(255, +rgb[3])] as const;
+  const a = /^ansi256\(\s?(\d{1,3})\s?\)$/.exec(v);
+  if (a) {
+    const n = +a[1];
+    if (n < 16) return ANSI16_RGB[n];
+    if (n < 232) { const i = n - 16; return [CUBE[Math.floor(i / 36)], CUBE[Math.floor(i / 6) % 6], CUBE[i % 6]] as const; }
+    if (n <= 255) { const g = 8 + (n - 232) * 10; return [g, g, g] as const; }
+  }
+  return null;
+}
+
+/**
+ * T-09c: deriv sidebar panel từ nền chính — CÙNG TÔNG, shift 10% sáng/tối.
+ * Hướng Thích ứng (đã chốt): nền tối (luma < 0.35) → PANEL NHẠT HƠN vì đậm
+ * hơn nữa sẽ hòa vào đen (0 contrast); nền vừa/sáng → panel ĐẬM HƠN theo
+ * nghĩa đen. Parse fail (màu lạ) → undefined (sidebar shares main bg).
+ * Kết quả luôn là #hex truecolor → không "chạy theo" palette của terminal.
+ */
+export function derivePanelBg(bg: string | undefined): string | undefined {
+  if (!bg) return undefined;
+  const rgb = parseColor(bg);
+  if (!rgb) return undefined;
+  const luma = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+  const t = 0.1;
+  const shift = (c: number): number => Math.round(luma < 0.35 ? c + (255 - c) * t : c * (1 - t));
+  return "#" + rgb.map((c) => Math.max(0, Math.min(255, shift(c))).toString(16).padStart(2, "0")).join("");
+}
+
 /**
  * Palette mặc định khi project không có .scoder/theme.json:
  * env SCODER_THEME > config "theme" (rc/flag, truyền qua cfg.theme) > autodetect caps.
@@ -140,26 +219,48 @@ export function defaultThemeName(env: NodeJS.ProcessEnv = process.env, configThe
   return "mission";
 }
 
+/**
+ * T-09c: nguồn nền TƯỜNG MINH từ user (theme.json inline / --bg / SCODER_BG /
+ * rc). Khác với palette default: khi /theme đổi palette, override được giữ
+ * lại; nếu chưa từng set, palette MỚI tự quyết định background của nó.
+ * null = "off" tường minh (transparent, thắng cả default). undefined = unset.
+ */
+let explicitBg: string | null | undefined;
+
 export function getTheme(workdir: string, configTheme?: string, configBackground?: string): Theme {
   const fallback = THEMES[defaultThemeName(process.env, configTheme)];
+  let paletteBg: string | undefined = fallback.background;
   let merged: Theme = fallback;
+  let inlineBg: string | undefined;
+  let inlinePanel: string | undefined;
   const p = join(workdir, ".scoder", "theme.json");
   if (existsSync(p)) {
     try {
       const raw = JSON.parse(readFileSync(p, "utf8")) as { name?: string } & Partial<Theme>;
       const base = raw.name ? THEMES[raw.name] ?? fallback : fallback;
-      // "background" được whitelist tường minh: palettes không khai báo key này
-      // nên filter `k in base` (T-09 gốc) sẽ âm thầm bỏ mất overlay đặt trong file.
+      paletteBg = base.background;
+      if (typeof raw.background === "string") inlineBg = raw.background;
+      if (typeof raw.sidebarBg === "string") inlinePanel = raw.sidebarBg;
+      // "background"/"sidebarBg" whitelist tường minh: palette không khai báo
+      // key (vd mono) thì filter `k in base` (T-09 gốc) sẽ âm thầm bỏ mất.
       merged = {
         ...base,
-        ...Object.fromEntries(Object.entries(raw).filter(([k]) => k in base || k === "background")),
+        ...Object.fromEntries(Object.entries(raw).filter(([k]) => k in base || k === "background" || k === "sidebarBg")),
       } as Theme;
     } catch { /* malformed → default */ }
   }
-  // T-09b: theme.json inline > SCODER_BG / rc "background" (gộp qua tham số) >
-  // transparent. Giá trị sai / màu bị tắt (NO_COLOR…) → bỏ qua, không crash.
-  const r = resolveBackground(merged.background ?? configBackground);
-  return { ...merged, background: r.ok ? r.color ?? undefined : undefined };
+  // T-09c thứ tự: theme.json inline > --bg/SCODER_BG/rc > palette default >
+  // transparent. "" = chưa đặt (rơi về default); "off"/"none" = transparent
+  // tường minh, thắng default; màu sai = ignore, rơi về default.
+  const explicitRaw = inlineBg ?? configBackground;
+  explicitBg = undefined;
+  let background = paletteBg;
+  if (explicitRaw !== undefined && explicitRaw !== "") {
+    const r = resolveBackground(explicitRaw);
+    if (r.ok) { explicitBg = r.color; background = r.color ?? undefined; }
+  }
+  if (colorsSuppressed()) { explicitBg = undefined; background = undefined; }
+  return { ...merged, background, sidebarBg: inlinePanel ?? derivePanelBg(background) };
 }
 
 let active: Theme = MISSION;
@@ -169,21 +270,26 @@ export function useNamedTheme(name: string): string {
   if (name === "list") return `themes: ${Object.keys(THEMES).join(", ")} — /theme <name>`;
   const t = THEMES[name];
   if (!t) return `ERROR: unknown theme "${name}" — available: ${Object.keys(THEMES).join(", ")}`;
-  // Copy: giữ overlay /bg đang bật qua lần đổi palette, và không mutate object
-  // trong THEMES (setActiveBackground cũng trả về object mới, không đụng bảng palette).
-  active = { ...t, background: active.background };
+  // Copy, không mutate THEMES. Nền: override tường minh của user thắng; chưa
+  // có override thì dùng đúng default của palette mới (mỗi theme tự BG riêng).
+  const background = explicitBg === undefined ? t.background : (explicitBg ?? undefined);
+  active = { ...t, background, sidebarBg: derivePanelBg(background) };
   return `theme → ${name}`;
 }
 
 /**
- * T-09b: /bg runtime mutator (đối xứng useNamedTheme). Trả message cho
- * pushNotice. "off"/"none"/"" → về transparent; màu sai hoặc NO_COLOR → ERROR.
+ * T-09b/c: /bg runtime mutator (đối xứng useNamedTheme). Trả message cho
+ * pushNotice. "off"/"none" → transparent TƯỜNG MINH (thắng palette default,
+ * và được giữ nguyên qua các lần /theme); màu sai hoặc NO_COLOR → ERROR.
+ * Sidebar tự đổi theo (derivePanelBg).
  */
 export function setActiveBackground(raw: string): string {
   const r = resolveBackground(raw);
   if (!r.ok) return `ERROR: ${r.error}`;
-  active = { ...active, background: r.color ?? undefined };
-  return r.color ? `background → ${r.color}` : "background → terminal (off)";
+  explicitBg = r.color;
+  const background = r.color ?? undefined;
+  active = { ...active, background, sidebarBg: derivePanelBg(background) };
+  return r.color ? `background → ${r.color} (sidebar ${active.sidebarBg ?? "same"})` : "background → terminal (off)";
 }
 
 export const theme = new Proxy({} as Theme, {

@@ -125,6 +125,10 @@ and avoids increasing startup cost or introducing a browser-only dependency.
 `plan › explore › edit › build › verify` — current phase highlighted
 
 ### Sidebar (≥92 columns)
+- **Panel tone** — the sidebar renders on an auto-derived `sidebarBg` (same hue as
+  the active background, shifted 10%: lighter on dark surfaces, darker on light
+  ones) so its details never read as flat; see [Background overlay & sidebar
+  panel](#background-overlay--sidebar-panel)
 - **SESSION** — model + workdir (no permission line; permission stays in the header)
 - **METRICS** — step fuel gauge (`▰▰▰▱▱▱▱▱▱▱`), tokens in→out, tok/s, ctx with
   input/limit (pct%), cost, elapsed, guardrail count
@@ -325,43 +329,70 @@ overrides) > `SCODER_THEME` env > `theme` key in the config file (`.scoderrc.jso
 
 `/theme <name>` hot-swaps for the current session only — persist it via the config key.
 
-### Background overlay
+### Background overlay & sidebar panel
 
-By default the app paints no background — every undecorated cell shows the
-terminal's own window color, so the app "inherits" whatever theme the terminal
-uses. `background` overrides that with a single solid color filled over the root
-box (Ink propagates it to all child text automatically); localized backgrounds
-such as diff lines and the active sidebar tab still win on top of it. This is
-an easy way to add a subtle gray veil (e.g. `gray`, `blackBright`, `#262626`) or
-any color that makes the app stand out from the surrounding terminal chrome.
+Every palette ships its **own default background** so the app reads as a distinct
+surface instead of mirroring the terminal window. The color is a truecolor hex
+(deliberate: ANSI-16 *names* get remapped by the terminal and drift with its
+light/dark profile, whereas hex is stable). The `mono` palette intentionally
+carries **no** background — it is the fallback for `NO_COLOR`/dumb terminals,
+which must keep the raw terminal canvas.
+
+| Palette | Default background | Sidebar panel (derived) |
+|---------|--------------------|-------------------------|
+| `mission` | `#151020` (deep indigo) | lighter, same hue |
+| `paper` | `#f6f3ec` (off-white) | darker, same hue |
+| `light` | `#eaeaea` (bright gray) | darker, same hue |
+| `high-contrast` | `#000000` (pure black) | lighter, same hue |
+| `solarized` | `#002b36` (base03) | lighter, same hue |
+| `mono` | *(none — transparent)* | shares main background |
+
+**Sidebar panel.** The right-hand sidebar gets a `sidebarBg` auto-derived from
+the background — **same hue, shifted 10%** so sidebar detail never reads as
+flat/faded. The shift is adaptive: on a dark
+surface the panel is **lighter** (a darker one would vanish into black), on a
+light surface it is **darker**. Foreground *text* colors are still ANSI-16 names
+(the terminal controls them, so contrast stays correct on any user palette); only
+the background/panel surfaces are truecolor.
 
 Box **borders are painted too**: Ink styles border glyphs from a dedicated
 `borderBackgroundColor` (it does not fall back to the box background), so every
-bordered surface in the TUI passes `borderBackgroundColor={theme.background}`.
-The only cells that still show the terminal color are outside the app's own
-rectangle — the terminal window padding/margins.
+bordered surface passes `borderBackgroundColor` (the sidebar uses its panel color,
+everything else the main background). The only cells that still show the terminal
+color are outside the app's own rectangle — the terminal window padding/margins.
 
-Resolution order (highest first): inline `background` in `.scoder/theme.json` >
-`--bg` flag / `SCODER_BG` env / `background` key in the config file (same
-precedence as the palette: flag > env > rc) > unset (transparent). The
-value must be an Ink color — an ANSI-16 name (`gray`, `blackBright`, …),
-`#rgb`/`#rrggbb`, `rgb(r,g,b)`, or `ansi256(n)`. Anything else is ignored. The
-overlay is **skipped entirely when colors are disabled** (`NO_COLOR`,
-`SCODER_PLAIN=1`, `TERM=dumb`).
+Resolution order for the background (highest first): inline `background` in
+`.scoder/theme.json` > `--bg` flag / `SCODER_BG` env / `background` key in the
+config file > **palette default**. `""`/unset falls through to the palette
+default; `off`/`none` forces transparent even over a default. An explicit color
+survives `/theme` switches; without one, switching palette adopts that palette's
+own background. The value must be an Ink color — an ANSI-16 name (`gray`,
+`blackBright`, …), `#rgb`/`#rrggbb`, `rgb(r,g,b)`, or `ansi256(n)`; anything else
+falls back to the palette default. The whole overlay is **skipped when colors are
+disabled** (`NO_COLOR`, `SCODER_PLAIN=1`, `TERM=dumb`).
 
 ```jsonc
 // .scoderrc.json
-{ "background": "gray" }        // subtle gray overlay, or "#262626"
+{ "background": "gray" }        // override the palette default
+{ "background": "off" }         // force transparent (mirror the terminal)
+```
+
+```jsonc
+// .scoder/theme.json — project-level, also sets the sidebar explicitly
+{ "name": "mission", "background": "#1b1b2f", "sidebarBg": "#262644" }
 ```
 
 ```bash
 # At launch or in the TUI (the command affects the current session only):
 scoder tui -m mymodel --bg gray          # single-dash -bg also accepted
 scoder tui --bg "#262626"                # quote hex — some shells treat #
-/bg gray                                 # or "#262626" / rgb(38,38,38) / ansi256(236)
-/bg list                                 # current color + valid names
-/bg off                                  # back to transparent (mirror the terminal)
+/bg gray                                 # sidebar re-tones automatically
+/bg list                                 # current background + sidebar color
+/bg off                                  # transparent (override the palette default)
 ```
+
+> `sidebarBg` is auto-derived from whatever background is active (including
+> `/bg`); set it inline in `.scoder/theme.json` to pin a specific panel color.
 
 > The overlay applies a solid color, not a real alpha blend. A follow-up
 > (`resolveBackground("auto")`) can query the terminal background via OSC 11 and
