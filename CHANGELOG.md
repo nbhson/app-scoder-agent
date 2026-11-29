@@ -3,6 +3,18 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.11.3] — 2026-11-29
+
+### Fixed
+
+- **`/theme` and `/bg` hot-swaps now re-paint the terminal defaults (OSC
+  10/11)** — unstyled text (harness-log rows, sidebar values like `model`/`dir`)
+  follows the terminal's default foreground, which the app sets once at
+  startup. After switching mission → paper that default stayed mission's
+  `#e6e2f0`, so light-palette surfaces showed pale-lavender ghost text. The
+  paint is deduped (startup + first mount write nothing extra) and `/bg off`
+  hands the background slot back via OSC 111.
+
 ## [1.11.2] — 2026-11-29
 
 ### Fixed
