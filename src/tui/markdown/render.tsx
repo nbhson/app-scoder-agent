@@ -309,8 +309,8 @@ function ListBlock({ items, width }: { items: ListItem[]; width: number }): Reac
                   <Text>{" ".repeat(prefixWidth)}</Text>
                 )}
                 {item.checked
-                  ? <Text color={theme.dim} strikethrough>{renderInline(l, `l${i}-${wi}`)}</Text>
-                  : renderInline(l, `l${i}-${wi}`)}
+                  ? <Text color={theme.dim} strikethrough>{renderInline(l, `l${i}-${wi}`, theme.dim)}</Text>
+                  : renderInline(l, `l${i}-${wi}`, theme.text)}
               </Text>
             ))}
           </Box>
@@ -328,7 +328,7 @@ function QuoteBlock({ text, width }: { text: string; width: number }): React.JSX
         wrapCells(line, bodyWidth).map((segment, wi) => (
           <Text key={`${li}-${wi}`} color={theme.dim}>
             <Text color={theme.dim}>{charset.v} </Text>
-            <Text italic>{renderInline(segment, `q${li}-${wi}`)}</Text>
+            <Text italic>{renderInline(segment, `q${li}-${wi}`, theme.dim)}</Text>
           </Text>
         )),
       )}
@@ -346,14 +346,14 @@ export function renderBlock(block: Block, width: number, key: number): React.JSX
     case "heading":
       return (
         <Text key={key} bold color={block.level <= 2 ? theme.brand : theme.accent}>
-          {renderInline(block.text, `h${key}`)}
+          {renderInline(block.text, `h${key}`, block.level <= 2 ? theme.brand : theme.accent)}
         </Text>
       );
     case "paragraph":
       return (
         <Box key={key} flexDirection="column">
           {wrapCells(block.text, width).map((l, wi) => (
-            <Text key={wi}>{renderInline(l, `p${key}-${wi}`)}</Text>
+            <Text key={wi}>{renderInline(l, `p${key}-${wi}`, theme.text)}</Text>
           ))}
         </Box>
       );

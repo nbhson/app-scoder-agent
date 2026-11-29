@@ -199,7 +199,7 @@ export function Palette({ agents, custom, onInvoke, onClose }: PaletteProps): Re
     <Box flexDirection="column" borderStyle={boxBorderStyle()} borderColor={theme.accent} borderBackgroundColor={theme.background} paddingX={1} flexShrink={0}>
       <Text>
         <Text color={theme.accent} bold>⌕ </Text>
-        <Text>{query}</Text>
+        <Text color={theme.text}>{query}</Text>
         <Text color={theme.accent} bold>▌</Text>
         {query === "" && <Text color={theme.dim}>  search commands, agents, themes…</Text>}
         <Text color={theme.dim}>   {shown.length}/{items.length}</Text>

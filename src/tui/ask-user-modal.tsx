@@ -30,7 +30,7 @@ export function AskUserModal({ question, options, multiple, onAnswer, onCancel }
       ) : null}
       <Box marginTop={1}>
         <Text color={theme.dim}>{multiple ? "comma-separated choices" : "type answer"}: </Text>
-        <Text>{input}</Text>
+        <Text color={theme.text}>{input}</Text>
         <Text color={theme.accent}>▌</Text>
       </Box>
       <Text color={theme.dim}>Enter submit · Esc cancel</Text>

@@ -739,7 +739,7 @@ export function TuiApp({ config, initialTask, initialImages }: TuiAppProps): Rea
               ["/log [cat]", "in the viewer"],
             ]}
           />
-          <Text>{formatSlashHelp("scoder tui")}</Text>
+          <Text color={theme.text}>{formatSlashHelp("scoder tui")}</Text>
         </Box>
       )}
       {/* A4: full-screen viewer — owns the keyboard + wheel while mounted. */}

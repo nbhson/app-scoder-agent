@@ -551,7 +551,7 @@ export function TimelinePreview({ events, width }: { events: TimelineEvent[]; wi
               {icon(event.status)}
             </Text>
             <Text color={theme.dim}> {padEndCells(clipCells(event.time || "—", 16), 16)} </Text>
-            <Text bold>{clipCells(event.title, detailWidth)}</Text>
+            <Text bold color={theme.text}>{clipCells(event.title, detailWidth)}</Text>
           </Text>
           {event.detail && <Text color={theme.dim}>  {i === events.length - 1 ? " " : charset.v} {clipCells(event.detail, detailWidth)}</Text>}
           {i < events.length - 1 && <Text color={theme.dim}>  {charset.v}</Text>}

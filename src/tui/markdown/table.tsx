@@ -133,7 +133,7 @@ export function TableView({ header, align, rows, width }: TableSpec & { width: n
               ? renderInline(row[c] ?? "", `t${k}-${c}`)
               : plain;
             return (
-              <Text key={c}>
+              <Text key={c} color={theme.text}>
                 {" ".repeat(lead)}{content}{" ".repeat(trail)}
               </Text>
             );

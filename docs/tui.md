@@ -347,8 +347,12 @@ asserts the ratios, so the palettes cannot silently regress.
 
 One leak hex cannot cover: a plain `<Text>` with no `color` renders in the
 **terminal's default foreground** (Ink inherits a `backgroundColor` down the tree
-but not a foreground). So at the TUI boundary the app paints the terminal
-defaults — `OSC 10; <theme.text>` and `OSC 11; <theme.background>` — and resets
+but not a foreground). Since v1.11.4 the app no longer relies on that layer at
+all: every rendered string carries an explicit token (`theme.text` for body
+text, `theme.dim` for quiet text — `renderInline` takes an ink color for its
+plain segments, table cells, log rows and diff context lines included). The
+terminal defaults are still painted as a safety net: at the TUI boundary the
+app sets `OSC 10; <theme.text>` and `OSC 11; <theme.background>` and resets
 them on exit with `OSC 110/111`. `/theme` and `/bg` hot-swaps **re-paint** the
 same sequences (deduped), otherwise unstyled text would keep the PREVIOUS
 palette's default — the bug that made paper's log rows look pale lavender. It deliberately **never queries stdin** for the

@@ -222,8 +222,8 @@ function WLineView({ line, width }: { line: WLine; width: number }): React.JSX.E
 /** raw diff line coloring, same rules as the transcript's DiffLine. */
 function RawLineView({ text }: { text: string }): React.JSX.Element {
   if (text.startsWith("@@")) return <Text color={theme.accent}>{text}</Text>;
-  if (text.startsWith("+++") || text.startsWith("---")) return <Text bold>{text}</Text>;
+  if (text.startsWith("+++") || text.startsWith("---")) return <Text bold color={theme.text}>{text}</Text>;
   if (text.startsWith("+")) return <Text color={theme.success}>{text}</Text>;
   if (text.startsWith("-")) return <Text color={theme.error}>{text}</Text>;
-  return <Text>{text === "" ? " " : text}</Text>;
+  return <Text color={theme.text}>{text === "" ? " " : text}</Text>;
 }

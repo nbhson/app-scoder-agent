@@ -64,6 +64,14 @@ describe("highlight — color differential per language", () => {
     assert.doesNotMatch(js, KW, "json block has no keywords here");
   });
 
+  it("plain text never rides the terminal default fg (T-09d)", async () => {
+    const out = await colors("Đoạn văn thường và bảng:\n\n| a | b |\n|---|---|\n| x | y |");
+    // mission theme.text = #e6e2f0 → 38;2;230;226;240 (level≥2) hoặc degrade 16.
+    assert.match(out, /\x1b\[(?:38;2;230;226;240|37|97)m/, "paragraph must carry theme.text");
+    const row = out.split("\n").find((l) => l.includes("y"));
+    assert.match(row, /38;2;230;226;240|37|97/, "table body cell must carry theme.text");
+  });
+
   it("hash-comment langs still color line comments dim", async () => {
     const out = await colors('```yaml\na: 1  # note\n```\nb: 2');
     assert.match(out, /# note/);

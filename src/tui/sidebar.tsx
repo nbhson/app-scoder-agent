@@ -62,7 +62,7 @@ function SectionLine({ label, value, color }: { label: string; value: string; co
   return (
     <Text wrap="truncate">
       <Text color={theme.dim}>  {fit(label, 8)} </Text>
-      <Text color={color}>{value}</Text>
+      <Text color={color ?? theme.text}>{value}</Text>
     </Text>
   );
 }
@@ -690,7 +690,7 @@ function LogTab({ state, view, rows }: { state: TuiState; view: LogView; rows: n
         <Text color={theme.dim}>{selected ? "❱" : " "}</Text>
         <Text color={theme.dim}>{` ${fmtLogClock(e.ts)} `}</Text>
         <Text color={logKindColor(e)} bold={selected}>{`${logKind(e)} `}</Text>
-        <Text bold={selected}>{clipCells(e.text + logSuffix(e), INNER - 17)}</Text>
+        <Text color={theme.text} bold={selected}>{clipCells(e.text + logSuffix(e), INNER - 17)}</Text>
       </Text>,
     );
   });

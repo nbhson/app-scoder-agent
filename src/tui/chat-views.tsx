@@ -149,11 +149,11 @@ function ToolItemView({ item, width }: { item: Extract<ChatItem, { kind: "tool" 
 
 /** One colored line of a unified diff (+ success, - error, @@ accent, header bold). */
 export function DiffLine({ line }: { line: string }): React.JSX.Element {
-  if (line.startsWith("+++") || line.startsWith("---")) return <Text bold>{line}</Text>;
+  if (line.startsWith("+++") || line.startsWith("---")) return <Text bold color={theme.text}>{line}</Text>;
   if (line.startsWith("@@")) return <Text color={theme.accent}>{line}</Text>;
   if (line.startsWith("+")) return <Text color={theme.success}>{line}</Text>;
   if (line.startsWith("-")) return <Text color={theme.error}>{line}</Text>;
-  return <Text>{line}</Text>;
+  return <Text color={theme.dim}>{line}</Text>;
 }
 
 const MAX_DIFF_RENDER_LINES = 20;
@@ -324,7 +324,7 @@ export const ChatItemView = memo(function ChatItemView({ item, width }: { item: 
           >
             <Text>
               <Text color={theme.user} bold>you ▸ </Text>
-              <Text bold>{item.text}</Text>
+              <Text bold color={theme.user}>{item.text}</Text>
             </Text>
             {/* T8: ảnh đính kèm — halfblock preview (truecolor), fallback 1 dòng 📎. */}
             {(item.images?.length ?? 0) > 0 && (
@@ -361,7 +361,7 @@ export const ChatItemView = memo(function ChatItemView({ item, width }: { item: 
         return (
           <Box paddingLeft={2}>
             <AgentMark />
-            <Text>{"(no text)"}</Text>
+            <Text color={theme.dim}>{"(no text)"}</Text>
           </Box>
         );
       }
