@@ -3,6 +3,16 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.10.2] — 2026-11-29
+
+### Changed
+
+- **Sidebar frame is left/right `│` only** — the top/bottom `─` rows read as a
+  visibly deeper inset than the sides (a row is ~1.8× as tall as a column is
+  wide, and the glyph sits centered in it). Without them the panel tone is
+  flush with the BuildRail divider above and the input row below; the section
+  height budget widened accordingly (`rows − 4` → `rows − 2`).
+
 ## [1.10.1] — 2026-11-29
 
 ### Fixed
