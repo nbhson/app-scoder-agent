@@ -3,6 +3,15 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.11.1] — 2026-11-29
+
+### Changed
+
+- **`paper` background is now `#ffffec` (ivory)** — was `#f6f3ec`. The brighter
+  base only helps contrast: every token still clears WCAG AA on both the new
+  background and the re-derived sidebar panel (`#e6e6d4`), asserted by the
+  palette contrast tests.
+
 ## [1.11.0] — 2026-11-29
 
 ### Changed
