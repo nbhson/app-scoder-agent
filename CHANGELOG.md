@@ -3,6 +3,22 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.9.1] — 2026-11-29
+
+### Fixed
+
+- **Background overlay now covers box borders** — the 1px border glyphs
+  (`─ │ ╭ ╮ ╰ ╯`) were still drawn in the TERMINAL's background color even
+  with `background` set: Ink's `render-border.js` reads
+  `borderBackgroundColor` per box and has no fallback to `backgroundColor`
+  or the inherited background context, so every border cell overwrote the
+  root background fill with an SGR-reset glyph. All 16 bordered boxes
+  (chat panes, sidebar, help/palette/permission/session-picker modals,
+  pager, code blocks, user-message accent, BuildRail/StatusBar dividers,
+  markdown boxes) now pass `borderBackgroundColor={theme.background}` —
+  a no-op (`undefined`) when no overlay is configured, so the default
+  look is unchanged.
+
 ## [1.9.0] — 2026-11-29
 
 ### Added
