@@ -10,7 +10,7 @@ import { applySuggestion, atQuery, fileIndexStale, suggest } from "./at-complete
 import { completeSlashCommand, completionProviders, ghostText, completeMcpArg } from "../commands/definitions.js";
 import { applyNormalKey, type VimMode } from "./vim.js"; // T5
 import { wrapCells } from "./text-width.js";
-import { theme } from "./theme.js";
+import { readableOn, theme } from "./theme.js";
 
 export interface InputProps {
   /** Source of truth — updated synchronously by the parent (submit clears it
@@ -408,7 +408,7 @@ export function Input({ valueRef, value, onChange, onSubmit, historyRef, skillNa
       body = (
         <>
           <Text>{ln.slice(0, c)}</Text>
-          <Text backgroundColor="gray" color="black">{ln[c] ?? " "}</Text>
+          <Text backgroundColor={theme.dim} color={readableOn(theme.dim)}>{ln[c] ?? " "}</Text>
           <Text>{ln.slice(c + 1)}</Text>
         </>
       );

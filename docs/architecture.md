@@ -135,7 +135,8 @@ No prompt, event, tool schema, CLI, or permission contract is changed by these m
 | `input.tsx` | User input component |
 | `permission-modal.tsx` | Permission approval modal |
 | `sidebar.tsx` | Live session sidebar |
-| `theme.tsx` | Theme definitions (3 built-in + custom) |
+| `theme.tsx` | Self-contained palettes (6 built-in + custom), background overlay, WCAG-AA hex tokens, `readableOn`, `derivePanelBg` |
+| `terminal-colors.ts` | OSC 10/11 terminal-default fg/bg paint + 110/111 reset for the TUI (self-containment, no stdin read) |
 | `vim.ts` | Vim keybindings (normal/insert mode) |
 | `mouse.ts` | Mouse wheel scroll handling |
 

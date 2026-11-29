@@ -1,5 +1,5 @@
 /** CLI argument parsing: CliArgs shape, help text, and the pure parser. */
-import { THEME_NAMES, BG_COLOR_NAMES, isValidBgColor } from "../shared/constants.js";
+import { THEME_NAMES, isValidBgColor } from "../shared/constants.js";
 
 export interface CliArgs {
   task: string | null;

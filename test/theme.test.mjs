@@ -3,7 +3,7 @@
  */
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { getTheme, setActiveTheme, useNamedTheme, setActiveBackground, resolveBackground, parseColor, derivePanelBg, THEMES, theme, defaultThemeName } from "../dist/tui/theme.js";
+import { getTheme, setActiveTheme, useNamedTheme, setActiveBackground, resolveBackground, parseColor, derivePanelBg, readableOn, THEMES, theme, defaultThemeName } from "../dist/tui/theme.js";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -39,23 +39,24 @@ afterEach(() => {
 
 describe("getTheme (T-09)", () => {
   it("no theme.json → mission default", () => {
-    assert.equal(getTheme(workdir).brand, "magenta");
+    // T-09d: self-contained palettes → truecolor hex, không còn tên ANSI.
+    assert.equal(getTheme(workdir).brand, "#d183e8");
   });
   it("name: paper → paper palette", () => {
     mkdirSync(join(workdir, ".scoder"), { recursive: true });
     writeFileSync(join(workdir, ".scoder", "theme.json"), JSON.stringify({ name: "paper" }));
-    assert.equal(getTheme(workdir).brand, "blue");
+    assert.equal(getTheme(workdir).brand, "#1a5eb2");
   });
   it("inline color override", () => {
     mkdirSync(join(workdir, ".scoder"), { recursive: true });
     writeFileSync(join(workdir, ".scoder", "theme.json"), JSON.stringify({ brand: "green" }));
-    assert.equal(getTheme(workdir).brand, "green");
-    assert.equal(getTheme(workdir).accent, "cyan"); // rest from mission
+    assert.equal(getTheme(workdir).brand, "green"); // override thô được giữ nguyên
+    assert.equal(getTheme(workdir).accent, "#4dd6e6"); // rest from mission
   });
   it("malformed json → default", () => {
     mkdirSync(join(workdir, ".scoder"), { recursive: true });
     writeFileSync(join(workdir, ".scoder", "theme.json"), "{oops");
-    assert.equal(getTheme(workdir).brand, "magenta");
+    assert.equal(getTheme(workdir).brand, "#d183e8");
   });
 });
 
@@ -88,7 +89,7 @@ describe("T8 — theme pack + terminal caps", () => {
     assert.equal(defaultThemeName({ TERM: "xterm", COLOR_COUNT: "8" }), "mono");
   });
   it("getTheme không theme.json theo caps default", () => {
-    assert.equal(getTheme(workdir).brand, "magenta"); // TERM thật trong test env ≠ dumb
+    assert.equal(getTheme(workdir).brand, "#d183e8"); // TERM thật trong test env ≠ dumb
   });
 });
 
@@ -107,7 +108,7 @@ describe("config-file theme (rc \"theme\" / --theme)", () => {
     assert.equal(defaultThemeName({ TERM: "xterm-256color" }, "bogus"), "mission");
   });
   it("getTheme nhận config theme khi không có theme.json", () => {
-    assert.equal(getTheme(workdir, "paper").brand, "blue");
+    assert.equal(getTheme(workdir, "paper").brand, "#1a5eb2");
   });
   it(".scoder/theme.json vẫn thắng config theme", () => {
     mkdirSync(join(workdir, ".scoder"), { recursive: true });
@@ -121,7 +122,8 @@ describe("T-09b — background overlay (getTheme + configBackground)", () => {
     assert.equal(getTheme(workdir).background, "#151020");
   });
   it("configBackground (rc/SCODER_BG) áp dụng khi không có theme.json", () => {
-    assert.equal(getTheme(workdir, undefined, "gray").background, "gray");
+    // T-09d: tên ANSI được chuẩn hóa về #hex → nền không đổi theo terminal.
+    assert.equal(getTheme(workdir, undefined, "gray").background, "#808080");
   });
   it("theme.json inline background KHÔNG bị filter k-in-base bỏ mất — thắng configBackground", () => {
     mkdirSync(join(workdir, ".scoder"), { recursive: true });
@@ -143,9 +145,13 @@ describe("T-09b — resolveBackground (seam cho phương án B)", () => {
     assert.deepEqual(resolveBackground(""), { ok: true, color: null });
     assert.deepEqual(resolveBackground(undefined), { ok: true, color: null });
   });
-  it("accept name / hex / rgb / ansi256", () => {
-    for (const c of ["gray", "blackBright", "#262626", "#abc", "rgb(38, 38, 38)", "ansi256(236)"]) {
-      assert.deepEqual(resolveBackground(c), { ok: true, color: c }, c);
+  it("accept name / hex / rgb / ansi256 → chuẩn hóa về #hex (T-09d)", () => {
+    const norm = {
+      gray: "#808080", blackBright: "#808080", cyan: "#008080", "#262626": "#262626",
+      "#abc": "#aabbcc", "rgb(38, 38, 38)": "#262626", "ansi256(236)": "#303030",
+    };
+    for (const [c, want] of Object.entries(norm)) {
+      assert.deepEqual(resolveBackground(c), { ok: true, color: want }, c);
     }
   });
   it("invalid → ok:false", () => {
@@ -162,7 +168,7 @@ describe("T-09b — resolveBackground (seam cho phương án B)", () => {
 describe("T-09b — setActiveBackground (runtime /bg)", () => {
   it("paint rồi off; không mutate THEMES", () => {
     setActiveTheme(getTheme(workdir));
-    assert.match(setActiveBackground("gray"), /gray/);
+    assert.match(setActiveBackground("gray"), /#808080/); // T-09d: notice báo hex đã chuẩn hóa
     assert.equal(THEMES.mission.background, "#151020", "palette builtin không bị dirty");
     assert.match(setActiveBackground("off"), /off/);
     assert.equal(getActiveBackground(), undefined, "off thắng default → transparent");
@@ -177,7 +183,7 @@ describe("T-09b — setActiveBackground (runtime /bg)", () => {
     setActiveTheme(THEMES.mission);
     setActiveBackground("gray");
     assert.match(setActiveBackground("notacolor"), /^ERROR/);
-    assert.equal(getActiveBackground(), "gray");
+    assert.equal(getActiveBackground(), "#808080");
   });
   it("NO_COLOR → ERROR", () => {
     setActiveTheme(THEMES.mission);
@@ -279,5 +285,71 @@ describe("T-09b — CLI --bg flag (parseArgs)", () => {
     const a = parseArgs(["tui", "-m", "mydmodel", "-bg", "gray"]);
     assert.equal(a.model, "mydmodel");
     assert.equal(a.bg, "gray");
+  });
+});
+
+// ── T-09d: self-contained palettes (truecolor hex + WCAG AA) ────────────────
+
+function relLum(rgb) {
+  const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+}
+function contrast(a, b) {
+  const [l1, l2] = [relLum(parseColor(a)), relLum(parseColor(b))].sort((x, y) => y - x);
+  return (l1 + 0.05) / (l2 + 0.05);
+}
+
+describe("T-09d — self-contained palettes: hex tokens + WCAG AA", () => {
+  const SELF_CONTAINED = ["mission", "paper", "light", "high-contrast", "solarized"];
+  const FG_TOKENS = ["text", "brand", "accent", "success", "error", "warn", "user", "dim", "mermaid", "thinking", "code", "table"];
+
+  it("5 palette self-contained: MỌI token foreground là #rrggbb, có text + background", () => {
+    for (const name of SELF_CONTAINED) {
+      const t = THEMES[name];
+      assert.match(t.background, /^#[0-9a-f]{6}$/, `${name}.background`);
+      assert.match(t.text, /^#[0-9a-f]{6}$/, `${name}.text (default fg token)`);
+      for (const tok of [...FG_TOKENS, "border"]) {
+        assert.match(t[tok], /^#[0-9a-f]{6}$/, `${name}.${tok} phải hex, không tên ANSI`);
+      }
+    }
+  });
+  it("mono KHÔNG self-contained (bất biến): tên ANSI, không background/text", () => {
+    assert.equal(THEMES.mono.brand, "white"); // giữ bảng màu riêng của terminal
+    assert.equal(THEMES.mono.background, undefined);
+    assert.equal(THEMES.mono.text, undefined);
+  });
+  it("mọi token foreground ≥4.5:1 trên CẢ hai surface (background + sidebarBg)", () => {
+    for (const name of SELF_CONTAINED) {
+      const t = THEMES[name];
+      const panel = derivePanelBg(t.background);
+      for (const tok of FG_TOKENS) {
+        assert.ok(contrast(t[tok], t.background) >= 4.5, `${name}.${tok} vs background ${contrast(t[tok], t.background).toFixed(2)}`);
+        assert.ok(contrast(t[tok], panel) >= 4.5, `${name}.${tok} vs sidebarBg ${contrast(t[tok], panel).toFixed(2)}`);
+      }
+      // border: đồ họa phi văn bản → ngưỡng non-text 3.0 (WCAG 1.4.11).
+      assert.ok(contrast(t.border, t.background) >= 3, `${name}.border vs background`);
+      assert.ok(contrast(t.border, panel) >= 3, `${name}.border vs sidebarBg`);
+    }
+  });
+  it("readableOn: đen/trắng đối lập ≥4.5:1 trên nền được đưa", () => {
+    assert.equal(readableOn("#ffffff"), "#000000"); // white bg → black fg
+    assert.equal(readableOn("#000000"), "#ffffff"); // black bg → white fg
+    assert.equal(readableOn("#4dd6e6"), "#000000"); // bright cyan → black
+    assert.equal(readableOn("#15539e"), "#ffffff"); // deep blue → white
+    for (const name of SELF_CONTAINED) {
+      const t = THEMES[name];
+      assert.ok(contrast(readableOn(t.accent), t.accent) >= 4.5, `${name}: pill fg/accent`);
+    }
+  });
+  it("resolveBackground chuẩn hóa tên/rgb/ansi256 → hex (nền user cũng không trôi)", () => {
+    assert.equal(resolveBackground("cyan").color, "#008080");
+    assert.equal(resolveBackground("ansi256(17)").color, "#00005f");
+    assert.equal(resolveBackground("rgb(255,0,0)").color, "#ff0000");
+    assert.equal(resolveBackground("#1A2B3C").color, "#1a2b3c"); // lowercase stable
+  });
+  it("theme.json inline text override lọt whitelist (kể cả palette mono không khai báo)", () => {
+    mkdirSync(join(workdir, ".scoder"), { recursive: true });
+    writeFileSync(join(workdir, ".scoder", "theme.json"), JSON.stringify({ name: "mono", text: "#123456" }));
+    assert.equal(getTheme(workdir).text, "#123456");
   });
 });

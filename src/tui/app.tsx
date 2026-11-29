@@ -50,6 +50,7 @@ import { fileIndex } from "./at-complete.js";
 import { newContentPill, scrollThumb, tailAnchor } from "./scrollbar.js"; // A5 scroll affordances
 import { formatShortcuts } from "./shortcuts.js"; // /shortcut cheat sheet
 import { getTheme, setActiveTheme, theme } from "./theme.js";
+import { installThemeColors } from "./terminal-colors.js"; // T-09d OSC 10/11 custody
 import { boxBorderStyle, charset, isAsciiMode } from "./charset.js";
 import { PermissionModal } from "./permission-modal.js"; // T2
 import { nextSidebarTab, Sidebar, type SidebarTab } from "./sidebar.js"; // sidebar opencode
@@ -811,6 +812,14 @@ export async function runTui(config: AgentConfig, initialTask: string | null, in
   // Fallback: terminals without alt-screen support (TERM=dumb, non-TTY pipes,
   // some CI runners) render inline instead — the layout still works.
   const altScreen = process.stdout.isTTY === true && process.env.TERM !== "dumb";
+  // T-09d: paint the terminal's DEFAULT fg/bg (OSC 10/11) with the palette before
+  // the first frame — plain unstyled <Text> follows those, and Ink cannot
+  // override a foreground from the Box tree. Never reads stdin (no input race);
+  // reset via OSC 110/111 on any graceful exit.
+  const restoreColors = installThemeColors(
+    getTheme(config.workdir, config.theme, config.background), process.stdout,
+  );
+  process.on("exit", restoreColors);
   const { waitUntilExit } = render(<TuiApp config={config} initialTask={initialTask} initialImages={initialImages} />, {
     alternateScreen: altScreen,
     // ⇧⏎/⇧⇥ phân biệt được với Enter/Tab thường chỉ khi terminal báo modifier
@@ -819,6 +828,7 @@ export async function runTui(config: AgentConfig, initialTask: string | null, in
     kittyKeyboard: { mode: "auto" },
   });
   await waitUntilExit();
+  restoreColors();
   // Ink restores the terminal on unmount; exit explicitly so provider
   // keep-alive sockets (undici pool) can't keep the event loop alive.
   process.exit(0);

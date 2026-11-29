@@ -82,10 +82,11 @@ describe("tui chrome — fuelGauge/gaugeColor", () => {
   });
 
   it("gaugeColor: headroom green → warn → red", () => {
-    assert.equal(gaugeColor(1, 40), "green");
-    assert.equal(gaugeColor(32, 40), "yellow"); // 0.8
-    assert.equal(gaugeColor(35, 40), "red"); // 0.875 ≥ 0.85
-    assert.equal(gaugeColor(3, 0), "green"); // maxSteps=0 → ratio 0
+    // T-09d: mission palette là hex truecolor (self-contained).
+    assert.equal(gaugeColor(1, 40), "#6ee07f"); // theme.success
+    assert.equal(gaugeColor(32, 40), "#ffd35c"); // theme.warn — 0.8
+    assert.equal(gaugeColor(35, 40), "#ff8a80"); // theme.error — 0.875 ≥ 0.85
+    assert.equal(gaugeColor(3, 0), "#6ee07f"); // maxSteps=0 → ratio 0
   });
 });
 

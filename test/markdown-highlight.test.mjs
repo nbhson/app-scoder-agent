@@ -57,9 +57,11 @@ describe("highlight — color differential per language", () => {
   it("python `def` gets a colored keyword span; json `def` stays plain", async () => {
     const py = await colors('```python\ndef f():\n    return 1\n```');
     const js = await colors('```json\n{ "def": 1 }\n```');
-    // cyan (36) = keyword color in the mission theme.
-    assert.match(py, /\x1b\[36m/, "python keyword must be cyan");
-    assert.doesNotMatch(js, /\x1b\[36m/, "json block has no keywords here");
+    // Accent color, whatever color depth chalk picks (16: 36/96 · 256: 38;5;n
+    // · truecolor: 38;2;77;214;230). T-09d: theme.accent is now hex "#4dd6e6".
+    const KW = /\x1b\[(?:36|96|38;2;77;214;230)m/;
+    assert.match(py, KW, "python keyword must be the accent color");
+    assert.doesNotMatch(js, KW, "json block has no keywords here");
   });
 
   it("hash-comment langs still color line comments dim", async () => {

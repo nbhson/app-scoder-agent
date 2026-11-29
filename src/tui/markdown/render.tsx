@@ -236,11 +236,11 @@ function highlightLineCore(line: string, inBlockComment: boolean, rule: LangRule
       keyed(theme.thinking, tok);
       if (c.block && tok.startsWith(c.block[0]) && !tok.endsWith(c.block[1])) openComment = true;
     }
-    else if (m[3]) keyed("magenta", tok);
+    else if (m[3]) keyed(theme.brand, tok); // string literals (was "magenta")
     else {
       const word = rule.ci ? tok.toLowerCase() : tok;
-      if (rule.keywords.has(word)) keyed("cyan", tok, true);
-      else if (rule.types.has(word)) keyed("yellow", tok);
+      if (rule.keywords.has(word)) keyed(theme.accent, tok, true); // keywords (was "cyan")
+      else if (rule.types.has(word)) keyed(theme.warn, tok); // types (was "yellow")
       else nodes.push(tok);
     }
     last = m.index + tok.length;
@@ -304,7 +304,7 @@ function ListBlock({ items, width }: { items: ListItem[]; width: number }): Reac
             {wrappedLines.map((l, wi) => (
               <Text key={wi}>
                 {wi === 0 ? (
-                  <Text color={item.marker ? "cyan" : theme.accent}>{indent}{marker}</Text>
+                  <Text color={theme.accent}>{indent}{marker}</Text>
                 ) : (
                   <Text>{" ".repeat(prefixWidth)}</Text>
                 )}
@@ -345,7 +345,7 @@ export function renderBlock(block: Block, width: number, key: number): React.JSX
       return <Text key={key} dimColor>{charset.h.repeat(Math.min(width, 60))}</Text>;
     case "heading":
       return (
-        <Text key={key} bold color={block.level <= 2 ? "magenta" : "cyan"}>
+        <Text key={key} bold color={block.level <= 2 ? theme.brand : theme.accent}>
           {renderInline(block.text, `h${key}`)}
         </Text>
       );

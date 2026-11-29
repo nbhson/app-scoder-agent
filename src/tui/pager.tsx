@@ -14,7 +14,7 @@ import type { ChatItem } from "./state.js";
 import { wordDiff, type WLine } from "./word-diff.js";
 import { clipCells, measure } from "./text-width.js";
 import { boxBorderStyle } from "./charset.js";
-import { theme } from "./theme.js";
+import { readableOn, theme } from "./theme.js";
 
 /** One selectable document in the viewer stack (chronological order). */
 export interface PagerSource {
@@ -205,7 +205,7 @@ function WLineView({ line, width }: { line: WLine; width: number }): React.JSX.E
       s.op === "eq" ? (
         <Text key={i} dimColor>{s.text}</Text>
       ) : (
-        <Text key={i} backgroundColor={s.op === "del" ? "redBright" : "greenBright"} color="black">
+        <Text key={i} backgroundColor={s.op === "del" ? theme.error : theme.success} color={readableOn(s.op === "del" ? theme.error : theme.success)}>
           {s.text}
         </Text>
       ),

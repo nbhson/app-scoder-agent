@@ -334,6 +334,30 @@ overrides) > `SCODER_THEME` env > `theme` key in the config file (`.scoderrc.jso
 
 `/theme <name>` hot-swaps for the current session only — persist it via the config key.
 
+### Self-contained palettes (T-09d)
+
+Since v1.11 every built-in palette except `mono` is **fully truecolor and
+terminal-independent**: all foreground tokens *and* backgrounds are hex, so the
+app paints the same pixels on every machine regardless of the terminal's ANSI
+profile or light/dark mode. The palettes were tuned so **every foreground clears
+WCAG AA (≥4.5:1, borders ≥3:1) against both of its own surfaces** — the main
+`background` and the derived `sidebarBg` — which is what fixes the washed-out
+contrast a name-based palette showed on a light system theme. `test/theme.test.mjs`
+asserts the ratios, so the palettes cannot silently regress.
+
+One leak hex cannot cover: a plain `<Text>` with no `color` renders in the
+**terminal's default foreground** (Ink inherits a `backgroundColor` down the tree
+but not a foreground). So at the TUI boundary the app paints the terminal
+defaults — `OSC 10; <theme.text>` and `OSC 11; <theme.background>` — and resets
+them on exit with `OSC 110/111`. It deliberately **never queries stdin** for the
+old values (a query would race the app's own input and swallow keystrokes), so
+restoration is a reset-to-default, the same contract vim/htop use. `mono` ships
+no `text`/`background`, so it is left completely untouched.
+
+`/bg <color>` and `--bg` accept the same values as before, but every one is now
+**normalized to `#rrggbb`** — `gray` → `#808080`, `ansi256(17)` → `#00005f` — so
+even a user-chosen background can't drift across terminals.
+
 ### Background overlay & sidebar panel
 
 Every palette ships its **own default background** so the app reads as a distinct
@@ -356,9 +380,9 @@ which must keep the raw terminal canvas.
 the background — **same hue, shifted 10%** so sidebar detail never reads as
 flat/faded. The shift is adaptive: on a dark
 surface the panel is **lighter** (a darker one would vanish into black), on a
-light surface it is **darker**. Foreground *text* colors are still ANSI-16 names
-(the terminal controls them, so contrast stays correct on any user palette); only
-the background/panel surfaces are truecolor.
+light surface it is **darker**. Since T-09d the foreground *text* colors are truecolor
+hex too (see [Self-contained palettes](#self-contained-palettes-t-09d)), chosen to
+clear WCAG AA on both the main background and the panel.
 
 Box **borders are painted too**: Ink styles border glyphs from a dedicated
 `borderBackgroundColor` (it does not fall back to the box background), so every
@@ -366,9 +390,9 @@ bordered surface passes `borderBackgroundColor={theme.background}`. The border
 ring deliberately keeps the **main** background — even around the sidebar — so
 the panel tone starts flush *inside* the border line instead of bleeding half a
 cell outside it (a border glyph sits centered in its cell; coloring that cell
-with the panel tone would read as padding around the frame). The only cells
-that still show the terminal color are outside the app's own rectangle — the
-terminal window padding/margins.
+with the panel tone would read as padding around the frame). Because T-09d also
+paints the terminal's default background (OSC 11), even the cells **outside** the
+app's own rectangle — the terminal window padding/margins — match the theme.
 
 Resolution order for the background (highest first): inline `background` in
 `.scoder/theme.json` > `--bg` flag / `SCODER_BG` env / `background` key in the

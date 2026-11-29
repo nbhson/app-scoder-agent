@@ -3,8 +3,10 @@
  *
  * Six built-in palettes + config-file support. Resolution order:
  * .scoder/theme.json (project, also inline color overrides) > SCODER_THEME env >
- * config "theme" (rc / --theme) > terminal-capability autodetect. Ink color
- * names only (16-color safe). getTheme(workdir, cfg.theme) resolves once per
+ * config "theme" (rc / --theme) > terminal-capability autodetect. Palette
+ * colors are truecolor hex since T-09d (self-contained); theme.json overrides
+ * accept ink color names too (16-color safe). getTheme(workdir, cfg.theme)
+ * resolves once per
  * TUI mount — no hot reload (ponytail: add FS-watch when a use-case appears).
  *
  * T-09b/c: optional `background` overlay + derived sidebar panel.
@@ -18,6 +20,11 @@
  *   theme.json inline `sidebarBg` overrides the derivation.
  * - Ignored entirely when colors are disabled (NO_COLOR / SCODER_PLAIN /
  *   TERM=dumb).
+ * T-09d: SELF-CONTAINED palettes — foregrounds are truecolor hex too, each
+ * palette carries a `text` default-foreground token, and every token clears
+ * WCAG AA against both of its own surfaces. Plain unstyled <Text> follows the
+ * TERMINAL default, which hex cannot reach — so runTui also does an OSC 10/11
+ * query→set→restore around the session (see terminal-colors.ts).
  */
 import React from "react";
 import { Text } from "ink";
@@ -40,6 +47,14 @@ export interface Theme {
   thinking: string; // reasoning/thinking blocks
   code: string;     // inline code + syntax highlight base
   table: string;    // table header accent
+  /**
+   * T-09d: DEFAULT foreground — the color of plain, unstyled <Text>. Ink can't
+   * inherit a foreground, so this is applied through an OSC 10 query+set+restore
+   * at the runTui boundary (see terminal-colors.ts); undefined (mono) leaves the
+   * terminal's own default in charge. Every palette token is chosen for
+   * WCAG ≥4.5:1 against BOTH `background` and the derived `sidebarBg`.
+   */
+  text?: string;
   // ── T-09b: background overlay ─────────────────────────────────────────────
   /**
    * T-09b: solid color painted on the root Box (see resolveBackground).
@@ -57,26 +72,31 @@ export interface Theme {
   sidebarBg?: string;
 }
 
-// T-09c: per-theme default backgrounds (truecolor hex — deliberate: hex is
-// stable, while the ANSI-16 *names* the foregrounds use are mapped by the
-// terminal itself and drift with its palette/light-dark mode). chalk degrades
-// the hex to the nearest color on ≤256-color terminals. solarized uses the
-// official base03; paper/light stay warm/neutral off-whites to match their
-// dark foregrounds (dim=blackBright is unreadable on white-black combos);
-// high-contrast gets pure black (whiteBright foregrounds peak on #000).
-// MONO intentionally ships NO background — it is the fallback palette for
-// NO_COLOR / dumb terminals, and those users must keep the raw terminal canvas.
+// T-09d SELF-CONTAINED palettes: every token — foregrounds AND backgrounds —
+// is a truecolor hex, deliberately. ANSI-16 *names* are resolved by the
+// terminal from its own profile, so a name-based palette drifts (and inverts,
+// light-vs-dark system theme) between machines; hex makes the app render
+// pixel-identically everywhere, with WCAG AA (≥4.5:1, borders ≥3:1) verified
+// against BOTH surfaces of each palette in theme.test.mjs. chalk degrades the
+// hex to the nearest color on ≤256-color terminals. The values were auto-tuned
+// with the minimum shift from the name-based colors that satisfies both
+// surfaces (background + derived sidebarBg).
+// MONO intentionally keeps ANSI names and ships NO background/text: it is the
+// NO_COLOR / dumb-terminal / plain-TTY fallback whose point is inheriting the
+// terminal's own colors, so self-containment does not apply.
 const MISSION: Theme = {
-  brand: "magenta", accent: "cyan", success: "green", error: "red", warn: "yellow",
-  user: "blue", dim: "gray", border: "gray",
-  mermaid: "magentaBright", thinking: "gray", code: "green", table: "cyan",
+  brand: "#d183e8", accent: "#4dd6e6", success: "#6ee07f", error: "#ff8a80", warn: "#ffd35c",
+  user: "#7cb6ff", dim: "#b3abc4", border: "#77708c",
+  mermaid: "#d183e8", thinking: "#b3abc4", code: "#6ee07f", table: "#4dd6e6",
+  text: "#e6e2f0",
   background: "#151020",
 };
 
 const PAPER: Theme = {
-  brand: "blue", accent: "blue", success: "green", error: "red", warn: "yellow",
-  user: "black", dim: "gray", border: "gray",
-  mermaid: "magentaBright", thinking: "gray", code: "green", table: "cyan",
+  brand: "#1a5eb2", accent: "#15539e", success: "#0d6e37", error: "#b01218", warn: "#7f5800",
+  user: "#26221c", dim: "#675e53", border: "#827a6b",
+  mermaid: "#7c3dc4", thinking: "#675e53", code: "#0d6e37", table: "#0a6785",
+  text: "#26221c",
   background: "#f6f3ec",
 };
 
@@ -87,23 +107,26 @@ const MONO: Theme = {
 };
 
 const LIGHT: Theme = {
-  brand: "magentaBright", accent: "cyanBright", success: "greenBright", error: "redBright",
-  warn: "yellowBright", user: "blueBright", dim: "blackBright", border: "blackBright",
-  mermaid: "magentaBright", thinking: "gray", code: "greenBright", table: "cyanBright",
+  brand: "#9d1b9d", accent: "#0a6470", success: "#11692c", error: "#b11a25",
+  warn: "#735600", user: "#1356b9", dim: "#565656", border: "#6f6f6f",
+  mermaid: "#9d1b9d", thinking: "#565656", code: "#11692c", table: "#0a6470",
+  text: "#1f1f1f",
   background: "#eaeaea",
 };
 
 const HIGH_CONTRAST: Theme = {
-  brand: "whiteBright", accent: "cyanBright", success: "greenBright", error: "redBright",
-  warn: "yellowBright", user: "whiteBright", dim: "white", border: "whiteBright",
-  mermaid: "magentaBright", thinking: "whiteBright", code: "greenBright", table: "cyanBright",
+  brand: "#ff8aff", accent: "#00ffff", success: "#00ff7f", error: "#ff6464",
+  warn: "#ffff00", user: "#66b3ff", dim: "#d0d0d0", border: "#e0e0e0",
+  mermaid: "#ff8aff", thinking: "#d0d0d0", code: "#00ff7f", table: "#00ffff",
+  text: "#ffffff",
   background: "#000000",
 };
 
 const SOLARIZED: Theme = {
-  brand: "magentaBright", accent: "cyanBright", success: "greenBright", error: "redBright",
-  warn: "yellowBright", user: "blueBright", dim: "gray", border: "gray",
-  mermaid: "magentaBright", thinking: "gray", code: "greenBright", table: "cyanBright",
+  brand: "#f08ac9", accent: "#4fd6cc", success: "#b7d31a", error: "#ff7f74",
+  warn: "#f0c441", user: "#74b6ff", dim: "#a1b0b6", border: "#8fa8b0",
+  mermaid: "#f08ac9", thinking: "#a1b0b6", code: "#b7d31a", table: "#4fd6cc",
+  text: "#b3c1c8",
   background: "#002b36",
 };
 
@@ -135,10 +158,26 @@ export function colorsSuppressed(env: NodeJS.ProcessEnv = process.env): boolean 
 export { BG_COLOR_NAMES, isValidBgColor };
 
 /**
+ * T-09d: foreground counter for a solid background swatch (diff stripes, the
+ * active-tab pill, the input cursor) — always pure black or pure white, the
+ * one that clears WCAG 4.5:1. Hex-safe: parses any token format; unparseable
+ * → "black" (the legacy behavior).
+ */
+export function readableOn(bg: string | undefined): string {
+  const rgb = bg ? parseColor(bg) : null;
+  if (!rgb) return "black";
+  const lin = (c: number): number => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const lum = 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+  return lum > 0.45 ? "#000000" : "#ffffff";
+}
+
+/**
  * T-09b: endpoint duy nhất map giá trị nền thô (rc / SCODER_BG / theme.json /
- * /bg) sang màu ink — color=null nghĩa transparent (off). Đây cũng là SEAM cho
- * phương án B: sau này thêm nhánh `v === "auto"` trả màu xám blend từ OSC 11
- * query, không đổi bất kỳ caller nào.
+ * /bg) sang màu ink — color=null nghĩa transparent (off). T-09d: mọi input đều
+ * được CHUẨN HÓA về #hex truecolor (tên ANSI-16 theo bảng ansi-styles,
+ * ansi256(n) theo cube chuẩn) — nền user chọn cũng không "chạy theo" palette
+ * của terminal. Đây cũng là SEAM cho phương án B: sau này thêm nhánh
+ * `v === "auto"` trả màu xám blend, không đổi bất kỳ caller nào.
  */
 export function resolveBackground(
   raw: string | undefined | null,
@@ -152,7 +191,9 @@ export function resolveBackground(
   if (!isValidBgColor(v)) {
     return { ok: false, error: `invalid color "${v}" — use a name (${BG_COLOR_NAMES.slice(0, 8).join("|")}|…Bright|gray), #hex, rgb(r,g,b), ansi256(n) or off` };
   }
-  return { ok: true, color: v };
+  const rgb = parseColor(v);
+  const color = rgb ? "#" + rgb.map((c) => c.toString(16).padStart(2, "0")).join("") : v;
+  return { ok: true, color };
 }
 
 // ── T-09c: color parsing + sidebar panel derivation ────────────────────────
@@ -241,11 +282,11 @@ export function getTheme(workdir: string, configTheme?: string, configBackground
       paletteBg = base.background;
       if (typeof raw.background === "string") inlineBg = raw.background;
       if (typeof raw.sidebarBg === "string") inlinePanel = raw.sidebarBg;
-      // "background"/"sidebarBg" whitelist tường minh: palette không khai báo
-      // key (vd mono) thì filter `k in base` (T-09 gốc) sẽ âm thầm bỏ mất.
+      // "background"/"sidebarBg"/"text" whitelist tường minh: palette không khai
+      // báo key (vd mono) thì filter `k in base` (T-09 gốc) sẽ âm thầm bỏ mất.
       merged = {
         ...base,
-        ...Object.fromEntries(Object.entries(raw).filter(([k]) => k in base || k === "background" || k === "sidebarBg")),
+        ...Object.fromEntries(Object.entries(raw).filter(([k]) => k in base || k === "background" || k === "sidebarBg" || k === "text")),
       } as Theme;
     } catch { /* malformed → default */ }
   }

@@ -23,7 +23,7 @@ export function renderInline(text: string, keyPrefix: string): React.ReactNode[]
       case "link":
         return (
           <Text key={key}>
-            <Text color="blue" underline>{token.text}</Text>
+            <Text color={theme.user} underline>{token.text}</Text>
             <Text dimColor> ({token.url})</Text>
           </Text>
         );

@@ -35,7 +35,7 @@ import {
   type LogView,
 } from "./log.js";
 import { clipCells } from "./text-width.js";
-import { fit, theme } from "./theme.js";
+import { fit, readableOn, theme } from "./theme.js";
 import { charset } from "./charset.js";
 import { fuelGauge, gaugeColor, SIDEBAR_WIDTH } from "./chrome.js";
 
@@ -533,7 +533,7 @@ function TabBar({ active, count, dropped, filter, routerOn, flash }: {
   const on = (t: SidebarTab) => {
     const mark = t === "router" && routerOn ? " ⤳" : "";
     return active === t
-      ? <Text bold backgroundColor={theme.accent} color="black">{` ${TAB_TXT[t].hot}${mark} `}</Text>
+      ? <Text bold backgroundColor={theme.accent} color={readableOn(theme.accent)}>{` ${TAB_TXT[t].hot}${mark} `}</Text>
       : <Text dimColor>{` ${TAB_TXT[t].dim}${mark} `}</Text>;
   };
   return (
