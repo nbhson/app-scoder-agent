@@ -143,11 +143,21 @@ export const ROUTER_DEFAULTS = {
   stickyMinSteps: 2,
 };
 
-/** ~4 chars/token heuristic — same ballpark as the agent's estimateTokens. */
-export function estimateHistoryTokens(messages: { content: string | null; tool_calls?: { name: string; arguments: string }[] }[]): number {
+/**
+ * ~4 chars/token heuristic — same ballpark as the agent's estimateTokens.
+ * Multimodal parts: text length + fixed vision-token estimate per image
+ * (base64 chars không đại diện cho token ảnh thật).
+ */
+const IMAGE_TOKEN_HEURISTIC = 1_200;
+export function estimateHistoryTokens(
+  messages: { content: string | null | Array<{ type: string; text?: string; image_url?: { url: string } }>; tool_calls?: { name: string; arguments: string }[] }[],
+): number {
   let chars = 0;
   for (const m of messages) {
-    chars += (m.content ?? "").length;
+    if (typeof m.content === "string") chars += m.content.length;
+    else if (Array.isArray(m.content)) {
+      for (const p of m.content) chars += p.type === "image_url" ? IMAGE_TOKEN_HEURISTIC * 4 : (p.text?.length ?? 0);
+    }
     for (const tc of m.tool_calls ?? []) chars += tc.name.length + tc.arguments.length;
   }
   return Math.ceil(chars / 4);

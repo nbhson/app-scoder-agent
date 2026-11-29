@@ -8,6 +8,7 @@ import { Box, Text } from "ink";
 import type { ChatItem } from "./state.js";
 import { Markdown } from "./markdown.js";
 import { detectImageCaps, halfblockRowsFromDataUrl } from "./image.js"; // T7
+import { ATTACH_PREVIEW_ROWS } from "./selectors.js"; // T8
 import { AgentMark, fit, theme, toolIcon } from "./theme.js";
 import { clipCells } from "./text-width.js";
 import { boxBorderStyle, charset } from "./charset.js";
@@ -213,6 +214,39 @@ function TodoItemView(): null {
 }
 
 /**
+ * T8: preview ảnh user đính kèm — halfblock giống tool items (chung LRU decode
+ * cache), step dòng chặn ở ATTACH_PREVIEW_ROWS để screenshot 4K không chiếm cả
+ * transcript. Terminal không truecolor / format không decode được (jpg) → một
+ * dòng 📎 + cỡ xấp xỉ.
+ */
+function UserImages({ images }: { images: string[] }): React.JSX.Element {
+  const caps = useMemo(() => detectImageCaps(), []);
+  return (
+    <Box flexDirection="column">
+      {images.map((url, i) => {
+        const kb = Math.max(1, Math.round((url.length * 0.75) / 1024));
+        const rows = caps.truecolor ? halfblockRowsFromDataUrl(url, ATTACH_PREVIEW_ROWS) : null;
+        if (!rows) {
+          return (
+            <Text key={i} dimColor>
+              {"  📎 image "}{i + 1} (≈{kb} KB){caps.truecolor ? "" : " · terminal không hỗ trợ preview màu"}
+            </Text>
+          );
+        }
+        return (
+          <Box key={i} flexDirection="column">
+            {rows.map((r, j) => (
+              <Text key={j}>{r.text}</Text>
+            ))}
+            <Text dimColor>{"  └ image "}{i + 1} · ≈{kb} KB</Text>
+          </Box>
+        );
+      })}
+    </Box>
+  );
+}
+
+/**
  * Field-level equality for ChatItem — defense-in-depth cho React.memo.
  * state.ts cập nhật item theo kiểu immutable (patchItem thay object trong
  * array): item đổi nội dung ⇒ đổi reference ⇒ memo thấy khác và re-render.
@@ -223,8 +257,11 @@ function chatItemEqual(a: ChatItem, b: ChatItem): boolean {
   if (a === b && a.kind !== "assistant" && a.kind !== "thinking" && a.kind !== "tool") return true;
   if (a.kind !== b.kind) return false;
   switch (a.kind) {
-    case "user":
-      return a.text === (b as typeof a).text;
+    case "user": {
+      const bb = b as typeof a;
+      // images là mảng immutable — push một lần khi submit, không patch sau.
+      return a.text === bb.text && a.images === bb.images;
+    }
     case "assistant":
     case "thinking": {
       const bb = b as typeof a;
@@ -287,6 +324,10 @@ export const ChatItemView = memo(function ChatItemView({ item, width }: { item: 
               <Text color={theme.user} bold>you ▸ </Text>
               <Text bold>{item.text}</Text>
             </Text>
+            {/* T8: ảnh đính kèm — halfblock preview (truecolor), fallback 1 dòng 📎. */}
+            {(item.images?.length ?? 0) > 0 && (
+              <UserImages images={item.images!} />
+            )}
           </Box>
         </Box>
       );

@@ -3,6 +3,37 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.9.0] — 2026-11-29
+
+### Added
+
+- **Images in chat** — attach screenshots/diagrams to a message and the
+  model actually sees them (multimodal content parts, not just a file path).
+  In the TUI: `/image <path> [path…]` stages image(s) for the next message
+  (a chip `📎 …` shows under the input; `/image` lists what is pending,
+  `/image clear` removes; aliases `/img`, `/attach`). Pasting a single-line
+  path to an existing image (Finder/iTerm2 copy-file) auto-attaches instead
+  of typing the path; **Ctrl+V** reads the image straight from the macOS
+  clipboard (osascript PNGf → TIFF via `sips`) — works even in Terminal.app
+  where a bitmap paste never reaches the terminal at all (no image / denied
+  permission → a notice, never a crash). Sent messages render a truecolor half-block preview
+  (≤8 rows, LRU-cached decode; plain line fallback on non-truecolor
+  terminals). CLI: `scoder --image <path> "<task>"` (repeatable) and
+  `scoder tui --image <path> [task]`. png/jpg/gif/webp, ≤3.4MB per image,
+  max 4 per message (Anthropic's 5MB base64 cap with margin); images work
+  both for a fresh run and when steering a running agent, and survive
+  session resume.
+  - Wire: `ChatMessage.content` now accepts OpenAI-style parts
+    (`{type:"text"|"image_url"}`) — string content is unchanged, so existing
+    prompts stay byte-identical (KV-cache prefix preserved). The Anthropic
+    provider translates parts to `{type:"image",source:{type:"base64"}}`
+    (`image/jpg` normalized to `image/jpeg`); OpenAI-compatible providers
+    pass parts through as-is. A vision-unaware endpoint simply errors on the
+    request — no silent corruption.
+  - Token budgeting never tokenizes base64: images are estimated at
+    `w·h/750` tokens (clamped 1.6k, Anthropic formula) from the data-URL
+    prefix only; compaction summaries note `user sent N images`.
+
 ## [1.8.2] — 2026-11-29
 
 ### Fixed

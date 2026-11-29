@@ -9,9 +9,10 @@
  *  - response blocks -> assistant message + tool_calls
  */
 import type { ChatMessage, ChatResult, TokenUsage, ToolCall, StreamChunk, ToolSpec } from "./llm.js";
-import { LlmError, LLM_REQUEST_TIMEOUT_MS, combinedSignal, redactSecrets } from "./llm.js";
+import { LlmError, LLM_REQUEST_TIMEOUT_MS, combinedSignal, contentToText, redactSecrets } from "./llm.js";
 import { formatRetryDelay, withRetry } from "./retry.js";
 import { parseToolArgsCached } from "./tool-args.js";
+import { parseDataUrl } from "../media/image.js";
 
 // ---------------------------------------------------------------------------
 // Anthropic wire types
@@ -20,6 +21,7 @@ import { parseToolArgsCached } from "./tool-args.js";
 type AnthropicContentBlock =
   | { type: "text"; text: string; cache_control?: { type: "ephemeral" } }
   | { type: "thinking"; thinking: string; signature?: string }
+  | { type: "image"; source: { type: "base64"; media_type: string; data: string } }
   | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> }
   | { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean; cache_control?: { type: "ephemeral" } };
 
@@ -67,7 +69,7 @@ export function toAnthropicMessages(messages: ChatMessage[]): {
 
   for (const m of messages) {
     if (m.role === "system") {
-      if (m.content) systemParts.push(m.content);
+      if (m.content) systemParts.push(contentToText(m.content));
       continue;
     }
 
@@ -77,7 +79,7 @@ export function toAnthropicMessages(messages: ChatMessage[]): {
       const block: AnthropicContentBlock = {
         type: "tool_result",
         tool_use_id: m.tool_call_id ?? "",
-        content: m.content ?? "",
+        content: contentToText(m.content),
       };
       const last = out[out.length - 1];
       if (last && last.role === "user" && Array.isArray(last.content)) {
@@ -89,20 +91,40 @@ export function toAnthropicMessages(messages: ChatMessage[]): {
     }
 
     if (m.role === "assistant") {
+      const assistantText = contentToText(m.content);
       const blocks: AnthropicContentBlock[] = [];
-      if (m.content) blocks.push({ type: "text", text: m.content });
+      if (assistantText) blocks.push({ type: "text", text: assistantText });
       for (const tc of m.tool_calls ?? []) {
         const input = parseToolArgs(tc);
         blocks.push({ type: "tool_use", id: tc.id || `call_${tc.name}`, name: tc.name, input });
       }
       out.push({
         role: "assistant",
-        content: blocks.length > 0 ? blocks : (m.content ?? ""),
+        content: blocks.length > 0 ? blocks : (assistantText ?? ""),
       });
       continue;
     }
 
-    // user
+    // user — mảng parts (chat multimodal) → blocks text + image base64.
+    if (Array.isArray(m.content)) {
+      const blocks: AnthropicContentBlock[] = [];
+      for (const p of m.content) {
+        if (p.type === "text") {
+          if (p.text) blocks.push({ type: "text", text: p.text });
+        } else {
+          const du = parseDataUrl(p.image_url.url);
+          // Ảnh không phải data URL base64 (vd http) — bỏ qua khối, không bỏ
+          // cả message; model vẫn nhận phần text. Anthropic chỉ chấp nhận
+          // `image/jpeg` — data URL từ read-file vẫn ghi `image/jpg`.
+          if (du) {
+            const mt = du.mediaType === "image/jpg" ? "image/jpeg" : du.mediaType;
+            blocks.push({ type: "image", source: { type: "base64", media_type: mt, data: du.base64 } });
+          }
+        }
+      }
+      out.push({ role: "user", content: blocks.length > 0 ? blocks : "" });
+      continue;
+    }
     out.push({ role: "user", content: m.content ?? "" });
   }
 

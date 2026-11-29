@@ -88,9 +88,11 @@ import { useSubmit } from "./hooks/use-submit.js";
 export interface TuiAppProps {
   config: AgentConfig;
   initialTask: string | null;
+  /** T8: `scoder tui --image <path>… [task]` — ảnh đính kèm lúc mở TUI. */
+  initialImages?: string[];
 }
 
-export function TuiApp({ config, initialTask }: TuiAppProps): React.JSX.Element {
+export function TuiApp({ config, initialTask, initialImages }: TuiAppProps): React.JSX.Element {
   // v2: the effective config can be hot-patched by slash commands (/agent,
   // /permission) — the prop is the initial value, cfg is the live one.
   const [cfg, setCfg] = useState(config);
@@ -393,7 +395,7 @@ export function TuiApp({ config, initialTask }: TuiAppProps): React.JSX.Element 
     void dispatchCommand(`/permission ${next}`, tuiHost(), pushNotice);
   }, [tuiHost, pushNotice]);
 
-  const { submit } = useSubmit({
+  const { submit, handlePasteText, attachPaths, attachClipboard } = useSubmit({
     cfg, pushNotice, writeInput, exit, update, queueEvent, skills, skillNames, permMode,
     tuiHost, agentRef, runningRef, stateRef,
     historyRef, setScrollOffset, createAgent, bumpFrame, openLogPager, openShortcutsPager, openViewer,
@@ -457,7 +459,7 @@ export function TuiApp({ config, initialTask }: TuiAppProps): React.JSX.Element 
   useTuiKeybinds({
     scrollOffset, permPromptRef, setPermPrompt, agentRef, runningRef, sessionPickerOpen,
     setSessionPickerOpen, setPaletteOpen, inputRef, setHelpOpen, update, viewportRowsRef,
-    setScrollOffset, selectMode, setSelectMode, cycleAgent, cyclePermission, exit,
+    setScrollOffset, selectMode, setSelectMode, cycleAgent, cyclePermission, attachClipboard, exit,
     paletteOpen, helpOpen, pagerOpen: pagerAt != null || pagerLog != null,
     sidebarTab, logHandlers,
   });
@@ -478,9 +480,21 @@ export function TuiApp({ config, initialTask }: TuiAppProps): React.JSX.Element 
   useEffect(() => {
     if (initialTask && !bootRef.current && input === initialTask) {
       bootRef.current = true;
+      // T8: --image kèm task khởi động → stage TRƯỚC submit (update() đồng bộ
+      // stateRef nên submit đọc được pendingImages ngay trong effect này).
+      if (initialImages?.length) attachPaths(initialImages);
       void submit(initialTask);
     }
   }, [initialTask, input, submit]);
+
+  // T8 (không task): `scoder tui --image a.png` — giữ ảnh ở pendingImages,
+  // chip 📎 hiện dưới input, tin nhắn đầu tiên user gõ sẽ gửi kèm.
+  const bootImgRef = useRef(false);
+  useEffect(() => {
+    if (initialTask || bootImgRef.current) return;
+    bootImgRef.current = true;
+    if (initialImages?.length) attachPaths(initialImages);
+  }, [initialTask, initialImages, attachPaths]);
 
   const lastSummary = useMemo(() => {
     if (state.status === "running" || state.status === "idle") return null;
@@ -693,6 +707,7 @@ export function TuiApp({ config, initialTask }: TuiAppProps): React.JSX.Element 
               ["Ctrl+T", "thinking"],
               ["Ctrl+O", "select/copy"],
               ["Ctrl+B", "sidebar tab (3-way)"],
+              ["Ctrl+V", "ảnh từ clipboard (macOS)"],
             ]}
           />
           <HelpLine
@@ -762,6 +777,8 @@ export function TuiApp({ config, initialTask }: TuiAppProps): React.JSX.Element 
           value={input}
           onChange={writeInput}
           onSubmit={(v) => void submit(v)}
+          pendingImages={state.pendingImages}
+          onPasteText={handlePasteText}
           historyRef={historyRef}
           skillNames={skillNames}
           agentRef={agentRef}
@@ -778,7 +795,7 @@ export function TuiApp({ config, initialTask }: TuiAppProps): React.JSX.Element 
 }
 
 /** Mount the TUI (called from the `scoder tui` subcommand). */
-export async function runTui(config: AgentConfig, initialTask: string | null): Promise<void> {
+export async function runTui(config: AgentConfig, initialTask: string | null, initialImages?: string[]): Promise<void> {
   setQuiet(true);
   // T-03: permission=ask works in the TUI — prompts route through the
   // in-pane modal (permission_request events), not stdin readline.
@@ -789,7 +806,7 @@ export async function runTui(config: AgentConfig, initialTask: string | null): P
   // Fallback: terminals without alt-screen support (TERM=dumb, non-TTY pipes,
   // some CI runners) render inline instead — the layout still works.
   const altScreen = process.stdout.isTTY === true && process.env.TERM !== "dumb";
-  const { waitUntilExit } = render(<TuiApp config={config} initialTask={initialTask} />, {
+  const { waitUntilExit } = render(<TuiApp config={config} initialTask={initialTask} initialImages={initialImages} />, {
     alternateScreen: altScreen,
     // ⇧⏎/⇧⇥ phân biệt được với Enter/Tab thường chỉ khi terminal báo modifier
     // — kitty keyboard protocol, auto mode: query CSI ?u, terminal không

@@ -3,6 +3,7 @@ import { useCallback, type Dispatch, type SetStateAction } from "react";
 import type { Agent } from "../../agent.js";
 import type { AgentConfig } from "../../config/config.js";
 import { resolveSessionId, type SessionSummary } from "../../session/session.js";
+import { contentImages, contentToText } from "../../llm/llm.js";
 import { initialState, type ChatItem, type TuiState } from "../state.js";
 
 export function useSessionResume(deps: {
@@ -33,11 +34,14 @@ export function useSessionResume(deps: {
         ...initialState(),
         items: s.messages
           .filter((m) => m.role === "user" || m.role === "assistant")
-          .map((m): ChatItem =>
-            m.role === "user"
-              ? { kind: "user" as const, text: typeof m.content === "string" ? m.content : "" }
-              : { kind: "assistant" as const, text: typeof m.content === "string" ? m.content : "", streaming: false },
-          ),
+          .map((m): ChatItem => {
+            // T8: user message multimodal (ảnh đính kèm) — restore cả text lẫn
+            // preview ảnh từ content parts (session log giữ nguyên mảng parts).
+            const imgs = contentImages(m.content);
+            return m.role === "user"
+              ? { kind: "user" as const, text: contentToText(m.content), ...(imgs.length ? { images: imgs } : {}) }
+              : { kind: "assistant" as const, text: contentToText(m.content), streaming: false };
+          }),
         step: s.steps ?? 0,
         maxSteps: s.maxSteps ?? cfg.maxSteps,
         model: s.model || cfg.model,

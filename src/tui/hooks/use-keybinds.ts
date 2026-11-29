@@ -25,6 +25,8 @@ export function useTuiKeybinds(deps: {
   cycleAgent: () => void;
   /** ⇧P (khi input trống) — cycle permission auto→ask→readonly (dispatch /permission). */
   cyclePermission: () => void;
+  /** T8: Ctrl+V(/Ctrl+Shift+V) — đọc ảnh từ clipboard macOS → pending attach. */
+  attachClipboard: () => void;
   /** P2: palette/help overlay open — overlay owns the keyboard while shown. */
   paletteOpen: boolean;
   helpOpen: boolean;
@@ -48,7 +50,7 @@ export function useTuiKeybinds(deps: {
   };
   exit: () => void;
 }) {
-  const { scrollOffset, permPromptRef, setPermPrompt, agentRef, runningRef, sessionPickerOpen, setSessionPickerOpen, setPaletteOpen, inputRef, setHelpOpen, update, viewportRowsRef, setScrollOffset, selectMode, setSelectMode, cycleAgent, cyclePermission, paletteOpen, helpOpen, pagerOpen, sidebarTab, logHandlers, exit } = deps;
+  const { scrollOffset, permPromptRef, setPermPrompt, agentRef, runningRef, sessionPickerOpen, setSessionPickerOpen, setPaletteOpen, inputRef, setHelpOpen, update, viewportRowsRef, setScrollOffset, selectMode, setSelectMode, cycleAgent, cyclePermission, attachClipboard, paletteOpen, helpOpen, pagerOpen, sidebarTab, logHandlers, exit } = deps;
   // Esc aborts the running task (like SIGINT in the CLI); when scrolled up,
   // the first Esc returns to the bottom instead.
   const scrollOffsetRef = useRef(0);
@@ -148,6 +150,14 @@ export function useTuiKeybinds(deps: {
     // T-10: ctrl+t toggles the thinking stream visibility.
     if (key.ctrl && _input === "t") {
       update((s) => ({ ...s, thinkingVisible: !s.thinkingVisible }));
+      return;
+    }
+    // ── T8: Ctrl+V — đính kèm ẢNH TỪ CLIPBOARD (macOS). Lưu ý: terminal
+    // không phân biệt Ctrl+V với Ctrl+Shift+V (cùng byte 0x16 ở raw mode) —
+    // bind cả hai qua cùng một nhánh. Paste thường không đụng nhánh này vì
+    // bracketed paste đi qua usePaste, không phải useInput. ──
+    if (key.ctrl && (_input === "v" || _input === "V")) {
+      attachClipboard();
       return;
     }
     // Ctrl+O: toggle select mode — mouse tracking off (native drag-select +

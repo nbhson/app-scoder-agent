@@ -11,6 +11,7 @@
  * results — compaction only cuts at whole turn boundaries (user → next user).
  */
 import type { ChatMessage, ToolSpec } from "../llm/llm.js";
+import { contentImages, contentToText } from "../llm/llm.js";
 import { parseToolArgsCached } from "../llm/tool-args.js";
 import { encode } from "gpt-tokenizer";
 
@@ -123,13 +124,16 @@ interface PrefixMemo {
 const prefixMemo = new WeakMap<ChatMessage[], PrefixMemo>();
 const singleMemo = new WeakMap<
   object,
-  { content?: string | null; calls?: ChatMessage["tool_calls"]; nCalls: number; value: number }
+  { content?: ChatMessage["content"]; calls?: ChatMessage["tool_calls"]; nCalls: number; value: number }
 >();
 
 function textsOf(messages: ChatMessage[]): string[] {
   const texts: string[] = [];
   for (const m of messages) {
-    if (m.content) texts.push(m.content);
+    // Mảng parts (user kèm ảnh): chỉ phần chữ đi vào summary — base64 không
+    // tokenize và cũng chẳng có giá trị tóm tắt.
+    const t = contentToText(m.content);
+    if (t) texts.push(t);
     if (m.tool_calls) {
       for (const tc of m.tool_calls) texts.push(tc.name + tc.arguments);
     }
@@ -247,8 +251,14 @@ export function extractSummaryInput(task: string, messages: ChatMessage[]): stri
         } catch { /* skip malformed args */ }
       }
     }
-    if (m.role === "user" && m.content && !m.content.startsWith("[system]")) {
-      lines.push(`- user said: ${m.content.slice(0, 200)}`);
+    if (m.role === "user") {
+      const text = contentToText(m.content);
+      const imgCount = contentImages(m.content).length;
+      if (text && !text.startsWith("[system]")) {
+        lines.push(`- user said: ${text.slice(0, 200)}${imgCount ? ` [+${imgCount} image${imgCount > 1 ? "s" : ""}]` : ""}`);
+      } else if (imgCount) {
+        lines.push(`- user sent ${imgCount} image${imgCount > 1 ? "s" : ""}`);
+      }
     }
   }
   if (files.size > 0) lines.push(`Files modified: ${[...files].join(", ")}`);

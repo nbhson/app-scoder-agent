@@ -5,13 +5,14 @@
  * drain nguyên batch (FIFO), steer giữa parallel tool calls chờ tới boundary.
  */
 export class SteeringInbox {
-  private items: Array<{ mode: "steer" | "queue"; text: string }> = [];
+  private items: Array<{ mode: "steer" | "queue"; text: string; images?: string[] }> = [];
 
-  /** Steer: deliver ở NEXT step boundary (kể cả khi đang chạy tool). */
-  steer(text: string): void {
+  /** Steer: deliver ở NEXT step boundary (kể cả khi đang chạy tool).
+   *  Text rỗng được chấp nhận KHI có ảnh (gửi chỉ ảnh cho vision model). */
+  steer(text: string, images?: string[]): void {
     const t = text.trim();
-    if (!t) return;
-    this.items.push({ mode: "steer", text: t });
+    if (!t && !images?.length) return;
+    this.items.push({ mode: "steer", text: t, images: images?.length ? images : undefined });
   }
 
   /** Queue: same inbox — caller phân biệt mode chỉ để log/event. */
@@ -22,7 +23,7 @@ export class SteeringInbox {
   }
 
   /** Drain toàn bộ (FIFO) — một batch cho step boundary này. */
-  drain(): Array<{ mode: "steer" | "queue"; text: string }> {
+  drain(): Array<{ mode: "steer" | "queue"; text: string; images?: string[] }> {
     const out = this.items;
     this.items = [];
     return out;

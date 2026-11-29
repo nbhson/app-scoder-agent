@@ -228,7 +228,7 @@ async function main(): Promise<void> {  let args: CliArgs;
     }
     printWorkspaceAdvisory(cfg.workdir);
     const { runTui } = await import("../tui/app.js");
-    await runTui(cfg, args.task);
+    await runTui(cfg, args.task, args.images);
     return;
   }
 
@@ -269,7 +269,7 @@ async function main(): Promise<void> {  let args: CliArgs;
   if (args.task) {
     printWorkspaceAdvisory(cfg.workdir);
     const { runOnce } = await import("./run-once.js");
-    const code = await runOnce(cfg, args.task);
+    const code = await runOnce(cfg, args.task, args.images);
     process.exit(code);
   }
 

@@ -11,6 +11,7 @@
  * inject it on compaction and every N steps, never the raw accumulators.
  */
 import type { ChatMessage } from "../llm/llm.js";
+import { contentToText } from "../llm/llm.js";
 import { parseToolArgsCached } from "../llm/tool-args.js";
 import type { TodoItem } from "../tools/types.js";
 
@@ -204,9 +205,11 @@ export function memoryFromMessages(messages: ChatMessage[], goal?: string): Work
     // mọi lượt sau model làm theo boilerplate đó.
     for (let i = messages.length - 1; i >= 0; i--) {
       const m = messages[i];
-      if (m.role !== "user" || typeof m.content !== "string") continue;
-      if (isSyntheticUserBlock(m.content)) continue;
-      mem.goal = goalFromTask(m.content);
+      if (m.role !== "user") continue;
+      const text = contentToText(m.content);
+      if (!text) continue;
+      if (isSyntheticUserBlock(text)) continue;
+      mem.goal = goalFromTask(text);
       if (mem.goal) break;
     }
   }

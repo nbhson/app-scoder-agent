@@ -4,7 +4,7 @@ import { trimHistory, summariseOutput, historyPressure, MAX_HISTORY_TOKENS, hist
 import { CHAT_DONE_MARKER, announcesIntention } from "./guardrails.js";
 import { parseDiagnostics, formatDiagnostics, classifyError } from "../workspace/diagnostics.js";
 import { shouldCompact, estimateTokens, extractSummaryInput, COMPACTION_INSTRUCTION, applyCompaction, type CompactionConfig } from "../context/compaction.js";
-import { redactSecrets, type ChatMessage, type ChatResult, type ToolSpec } from "../llm/llm.js";
+import { redactSecrets, buildUserContent, contentToText, type ChatMessage, type ChatResult, type ToolSpec } from "../llm/llm.js";
 import { parseToolArgsCached } from "../llm/tool-args.js";
 import type { ProviderRuntimeContract } from "../llm/provider-registry.js";
 import type { PermissionChecker } from "../security/permissions.js";
@@ -34,7 +34,7 @@ export function lastSubstantiveAnswer(messages: readonly ChatMessage[]): string 
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
     if (m.role !== "assistant") continue;
-    const text = (m.content || "").split(CHAT_DONE_MARKER)[0].trim();
+    const text = contentToText(m.content).split(CHAT_DONE_MARKER)[0].trim();
     if (text.length < 80 || announcesIntention(text)) continue;
     return text.slice(0, RESCUE_ANSWER_CAP);
   }
@@ -63,7 +63,7 @@ export interface RunLoopRuntime {
   events: EventSessionStore;
   logger: JsonlLogger;
   reporter: Reporter;
-  drainSteerInbox(): string[];
+  drainSteerInbox(): Array<{ text: string; images?: string[] }>;
   steerCounts(): { pending: number; steering: number };
   chatWithStream(): Promise<ChatResult & { incomplete?: boolean }>;
   recordLlmUsage(usage: ChatResult["usage"]): void;
@@ -171,11 +171,12 @@ export async function runAgentLoop(
       const steered = runtime.drainSteerInbox();
       if (steered.length > 0) {
         for (const s of steered) {
-          runtime.messages.push({ role: "user", content: s });
-          runtime.events.append({ type: "message.added", message: { role: "user", content: s } });
+          runtime.messages.push({ role: "user", content: buildUserContent(s.text, s.images) });
+          runtime.events.append({ type: "message.added", message: { role: "user", content: buildUserContent(s.text, s.images) } });
           // F1: user đổi hướng GIỮA run ⇒ goal phải theo, nếu không lần fold bước 12
-          // đùn lại yêu cầu cũ và model trả lời cái đã cũ.
-          setMemoryGoal(runtime.memory, s);
+          // đùn lại yêu cầu cũ và model trả lời cái đã cũ. Tin chỉ-ảnh (không text)
+          // không đổi goal.
+          if (s.text) setMemoryGoal(runtime.memory, s.text);
         }
         // One allowance reset for the whole steering batch (opencode behavior)
         // — engine exposes a hook so the runLoop doesn't touch tracker state.

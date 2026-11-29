@@ -34,6 +34,7 @@ export function shortcutSections(): ShortcutSection[] {
         { keys: "Ctrl+T", what: "toggle the thinking stream" },
         { keys: "Ctrl+O", what: "select mode — releases the mouse for native drag-highlight + copy" },
         { keys: "Ctrl+B", what: "sidebar tab: OVERVIEW → ROUTER → HARNESS LOG" },
+        { keys: "Ctrl+V", what: "attach clipboard image (macOS)" },
         { keys: "?", what: "help overlay (input empty)" },
         { keys: "/view", what: "command — newest tool output / diff in the viewer (was the bare v key)" },
         { keys: "Esc", what: "jump back to the live tail · press again to abort the run" },

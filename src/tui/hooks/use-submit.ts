@@ -9,6 +9,7 @@ import type { Skill } from "../../context/skills.js";
 import type { CommandHost } from "../../commands/registry.js";
 import { dispatchCommand } from "../../commands/registry.js";
 import { parseSlashCommand } from "../../commands/definitions.js";
+import { detectPastedImagePath, loadImageAttachment, captureClipboardAttachment, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_MESSAGE } from "../../media/attach.js";
 import { applyEvent, type TuiState } from "../state.js";
 import { THEMES, useNamedTheme } from "../theme.js";
 
@@ -74,10 +75,85 @@ export function useSubmit(deps: {
     [closeStreamingItems, writeInput],
   );
 
+  /**
+   * T8: nạp danh sách path ảnh vào pendingImages. Trả về số ảnh đã attach;
+   * lỗi từng file (không tồn tại/không phải ảnh/quá cỡ/vượt trần 4 ảnh) qua
+   * notice — một path sai không hủy cả lệnh.
+   */
+  const attachPaths = useCallback(
+    (paths: string[]): number => {
+      let added = 0;
+      for (const p of paths) {
+        const pend = stateRef.current.pendingImages;
+        if (pend.length >= MAX_ATTACHMENTS_PER_MESSAGE) {
+          pushNotice(`max ${MAX_ATTACHMENTS_PER_MESSAGE} images per message — /image clear để gỡ bớt`, "warn");
+          break;
+        }
+        try {
+          const att = loadImageAttachment(p, cfg.workdir);
+          update((s) => (s.pendingImages.length >= MAX_ATTACHMENTS_PER_MESSAGE
+            ? s
+            : { ...s, pendingImages: [...s.pendingImages, { name: att.name, dataUrl: att.dataUrl }] }));
+          added++;
+          pushNotice(`📎 ${att.name} (${(att.bytes / 1024).toFixed(0)} KB) — sẽ gửi kèm tin nhắn tiếp theo`);
+        } catch (err) {
+          pushNotice((err as Error).message, "error");
+        }
+      }
+      return added;
+    },
+    [cfg, pushNotice, update, stateRef],
+  );
+
+  /** Dán path ảnh (Finder/iTerm2 copy file) → attach thay vì gõ text. true = đã tiêu thụ. */
+  const handlePasteText = useCallback(
+    (pasted: string): boolean => {
+      const abs = detectPastedImagePath(pasted, cfg.workdir);
+      if (!abs) return false;
+      attachPaths([abs]);
+      return true;
+    },
+    [cfg, attachPaths],
+  );
+
+  /**
+   * Ctrl+V / Ctrl+Shift+V — đọc ảnh TRỰC TIẾP từ clipboard macOS (Terminal.app
+   * không chuyển bitmap qua PTY, phải tự đọc bằng osascript). Async: notice
+   * "no image" khi clipboard rỗng/từ chối quyền; không phải macOS → hướng dẫn
+   * dùng /image.
+   */
+  const attachClipboard = useCallback(async (): Promise<void> => {
+    if (stateRef.current.pendingImages.length >= MAX_ATTACHMENTS_PER_MESSAGE) {
+      pushNotice(`max ${MAX_ATTACHMENTS_PER_MESSAGE} images per message — /image clear để gỡ bớt`, "warn");
+      return;
+    }
+    try {
+      const att = await captureClipboardAttachment();
+      if (!att) {
+        pushNotice(
+          process.platform === "darwin"
+            ? "clipboard không có ảnh (hoặc quyền bị từ chối) — Cmd+C ảnh ở Preview/Chrome rồi thử lại, hoặc /image <path>"
+            : "clipboard capture chỉ có trên macOS — dùng /image <path> để đính kèm ảnh",
+          "warn",
+        );
+        return;
+      }
+      update((s) =>
+        s.pendingImages.length >= MAX_ATTACHMENTS_PER_MESSAGE
+          ? s
+          : { ...s, pendingImages: [...s.pendingImages, { name: att.name, dataUrl: att.dataUrl }] },
+      );
+      pushNotice(`📎 ${att.name} (clipboard, ${(att.bytes / 1024).toFixed(0)} KB) — sẽ gửi kèm tin nhắn tiếp theo`);
+    } catch (err) {
+      pushNotice((err as Error).message, "error");
+    }
+  }, [pushNotice, update, stateRef]);
+
   const submit = useCallback(
     async (text: string) => {
       let task = text.trim();
-      if (!task) return;
+      // T8: cho phép gửi CHỈ ảnh (không caption) — rỗng text nhưng còn ảnh staged.
+      if (!task && stateRef.current.pendingImages.length === 0) return;
       // "exit"/"quit" always works — aborts a running agent first.
       if (task === "exit" || task === "quit") {
         agentRef.current?.abort();
@@ -89,6 +165,27 @@ export function useSubmit(deps: {
       const slash = parseSlashCommand(task);
       if (slash) {
         writeInput("");
+        if (slash.cmd === "/image") {
+          // T8 (tui-only): staging ảnh cho tin nhắn kế tiếp. Không send gì ở
+          // đây — ảnh nằm pendingImages, submit thường bên dưới pickup.
+          const arg = slash.arg.trim();
+          if (!arg) {
+            const pend = stateRef.current.pendingImages;
+            pushNotice(
+              pend.length > 0
+                ? `📎 ${pend.length}/${MAX_ATTACHMENTS_PER_MESSAGE} ảnh chờ gửi: ${pend.map((p) => p.name).join(", ")} — Enter để gửi kèm, /image clear để gỡ`
+                : `usage: /image <path> [path…] — đính kèm ảnh (png/jpg/gif/webp, ≤${(MAX_ATTACHMENT_BYTES / 1024 / 1024).toFixed(1)}MB/ảnh, tối đa ${MAX_ATTACHMENTS_PER_MESSAGE}); ảnh đi kèm tin nhắn kế tiếp; model cần hỗ trợ vision`,
+            );
+            return;
+          }
+          if (arg === "clear") {
+            update((s) => (s.pendingImages.length ? { ...s, pendingImages: [] } : s));
+            pushNotice("📎 đã gỡ toàn bộ ảnh chờ gửi");
+            return;
+          }
+          attachPaths(arg.split(/\s+/).filter(Boolean));
+          return;
+        }
         if (slash.cmd === "/theme") {
           // T-09: palette hot-swap.
           if (!slash.arg) {
@@ -129,13 +226,17 @@ export function useSubmit(deps: {
           return;
         }
       }
+      // T8: ảnh staged (/image / paste path) đi kèm tin nhắn này — đọc TRƯỚC
+      // khi clear, clear ngay trong update push item (đồng bộ, không race).
+      const atts = stateRef.current.pendingImages;
+      const urls = atts.length > 0 ? atts.map((a) => a.dataUrl) : undefined;
       if (runningRef.current) {
         // Steer: user input while the agent runs — deliver at next step
         // boundary (H-08, "steer by default" — pattern from opencode).
         preSubmit(task);
-        agentRef.current?.steer(task);
+        agentRef.current?.steer(task, urls);
         // Steer = user message mới → plan cũ reset (cùng ngữ nghĩa latestPlan).
-        update((s) => ({ ...s, plan: null, items: [...s.items, { kind: "user", text: `${task}  (steered)` }] }));
+        update((s) => ({ ...s, plan: null, pendingImages: [], items: [...s.items, { kind: "user", text: `${task}  (steered)`, ...(urls ? { images: urls } : {}) }] }));
         return;
       }
       preSubmit(task);
@@ -146,12 +247,12 @@ export function useSubmit(deps: {
       // run_start (cả run() lẫn runTurn() đều phát) dedupe với dòng user mà TUI
       // vừa push ở dòng trên, nên câu hỏi thứ 2+ không hiển thị hai lần.
       // runTurn cũng reset plan — cùng semantics với run_start.
-      update((s) => ({ ...s, plan: null, items: [...s.items, { kind: "user", text: task }], status: "running", summary: null }));
+      update((s) => ({ ...s, plan: null, pendingImages: [], items: [...s.items, { kind: "user", text: task, ...(urls ? { images: urls } : {}) }], status: "running", summary: null }));
 
       const agent = createAgent();
       try {
         // First submission runs the full closed loop; later ones continue the session.
-        const result = isFirst ? await agent.run(task) : await agent.runTurn(task);
+        const result = isFirst ? await agent.run(task, urls) : await agent.runTurn(task, urls);
         void result;
         runningRef.current = false;
       } catch (err) {
@@ -167,7 +268,7 @@ export function useSubmit(deps: {
         update((s) => ({ ...s, items: [...s.items, { kind: "notice", text: (err as Error).message, level: "error" }] }));
       }
     },
-    [cfg, pushNotice, writeInput, exit, update, queueEvent, skills, skillNames, permMode, tuiHost, preSubmit],
+    [cfg, pushNotice, writeInput, exit, update, queueEvent, skills, skillNames, permMode, tuiHost, preSubmit, stateRef, attachPaths],
   );
-  return { submit };
+  return { submit, handlePasteText, attachPaths, attachClipboard };
 }

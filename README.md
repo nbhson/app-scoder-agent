@@ -275,6 +275,7 @@ Read the current diff. Check for: null derefs, injection risks, ...
 | `/skill [name]` | list discovered skills; with a name, stage it for the next task |
 | `/mcp` | MCP servers + tools; exec one directly: `/mcp <server> <tool> [json\|text]` or `/mcp mcp__server__tool [json\|text]` — non-JSON text binds to the tool's first string parameter |
 | `/permission <auto\|ask\|readonly>` | switch permission mode at runtime — **Shift+P** cycles the 3 modes in the TUI (input empty) |
+| `/image <path…>` | (TUI) attach image(s) to the next message — png/jpg/gif/webp ≤3.4MB, max 4; `/image` lists pending, `/image clear` removes; pasting a file path auto-attaches; **Ctrl+V** captures a copied image straight from the macOS clipboard (raw bitmaps never reach a terminal through paste, so ask the app for it directly); CLI equivalent: `scoder --image <path> "<task>"` |
 
 Sessions are managed with `scoder list` / `scoder resume` (CLI) or the **Ctrl+S** session picker (TUI). Quit with `exit`, `quit`, or **Ctrl+C**.
 

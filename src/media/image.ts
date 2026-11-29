@@ -27,11 +27,20 @@ const IMG_MAGIC: Array<{ ext: string; test: (b: Buffer) => boolean }> = [
   { ext: "jpg", test: (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 },
   { ext: "gif", test: (b) => b.length > 6 && b.toString("ascii", 0, 3) === "GIF" },
   { ext: "bmp", test: (b) => b.length > 2 && b[0] === 0x42 && b[1] === 0x4d },
+  { ext: "webp", test: (b) => b.length > 12 && b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP" },
 ];
 
 /** Detect image từ magic bytes (đuôi file không đáng tin). */
 export function detectImageBytes(buf: Buffer): string | null {
   return IMG_MAGIC.find((m) => m.test(buf))?.ext ?? null;
+}
+
+/** Tách `data:image/png;base64,AAAA…` → { mediaType, base64 }. null nếu không phải. */
+export function parseDataUrl(dataUrl: string): { mediaType: string; base64: string } | null {
+  const m = /^data:([\w.+-]+\/[\w.+-]+);base64,([\s\S]+)$/.exec(dataUrl);
+  if (!m) return null;
+  const [, mediaType = "", base64 = ""] = m;
+  return { mediaType, base64 };
 }
 
 /** Decode PNG/JPG size (width/height) — chỉ PNG (IHDR) và JPEG (SOF markers). */
@@ -66,10 +75,13 @@ export interface HalfblockRow {
  * P-perf: trần pixel — decode là JS unfilter từng byte (w·h·3 buffer). Ảnh
  * 4K (~8MP) đã tốn ~30MB + vài trăm ms; screenshot thật ≤5K luôn dưới trần
  * 16MP, chỉ ảnh bệnh hoản/decode-bomb mới vượt → fallback link (null).
+ *
+ * `maxRows` > 0: chặn số dòng render (step dọc nới ra, lấy 2 pixel đầu mỗi
+ * band) — preview ảnh đính kèm không được chiếm cả màn hình.
  */
 const MAX_DECODE_PIXELS = 16_000_000;
 
-export function halfblockRows(buf: Buffer, maxCols = 40): HalfblockRow[] | null {
+export function halfblockRows(buf: Buffer, maxCols = 40, maxRows = 0): HalfblockRow[] | null {
   const png = detectImageBytes(buf) === "png";
   if (!png) return null; // ponytail: chỉ decode PNG thuần (zlib builtin); JPG → null
   const size = imageSize(buf);
@@ -85,8 +97,11 @@ export function halfblockRows(buf: Buffer, maxCols = 40): HalfblockRow[] | null 
   const w = size.width;
   const cols = Math.min(maxCols, w);
   const step = w / cols; // downsample theo cột
+  // Mỗi dòng render ăn stepY pixel dọc (lấy 2 pixel đầu band) → stepY =
+  // ceil(h/maxRows) mới bảo đảm số dòng ≤ maxRows; tối thiểu 2 để giữ halfblock.
+  const stepY = maxRows > 0 ? Math.max(2, Math.ceil(size.height / maxRows)) : 2;
   const out: HalfblockRow[] = [];
-  for (let py = 0; py < size.height; py += 2) {
+  for (let py = 0; py < size.height; py += stepY) {
     let line = "";
     for (let cx = 0; cx < cols; cx++) {
       const px = Math.min(w - 1, Math.floor(cx * step));
@@ -104,32 +119,51 @@ export function halfblockRows(buf: Buffer, maxCols = 40): HalfblockRow[] | null 
  * useMemo theo item.image khi còn mounted — virtualization unmount/remount khi
  * scroll làm mất memo ⇒ PNG 5MP decode lại ~300ms/lần remount. Cache sống
  * ngoài component nên mỗi ảnh chỉ decode một lần mỗi phiên.
+ * Key gồm cả maxRows — cùng ảnh render 2 cỡ khác nhau không lẫn cache.
  */
 const HALFBLOCK_CACHE_MAX = 6;
 const halfblockCache = new Map<string, HalfblockRow[] | null>();
 
-export function halfblockRowsFromDataUrl(dataUrl: string): HalfblockRow[] | null {
-  const hit = halfblockCache.get(dataUrl);
+export function halfblockRowsFromDataUrl(dataUrl: string, maxRows = 0): HalfblockRow[] | null {
+  const key = `${maxRows}:${dataUrl}`;
+  const hit = halfblockCache.get(key);
   if (hit !== undefined) {
-    halfblockCache.delete(dataUrl);
-    halfblockCache.set(dataUrl, hit);
+    halfblockCache.delete(key);
+    halfblockCache.set(key, hit);
     return hit;
   }
   const m = /^data:image\/(\w+);base64,(.+)$/.exec(dataUrl);
   let out: HalfblockRow[] | null = null;
   if (m) {
     try {
-      out = halfblockRows(Buffer.from(m[2], "base64"));
+      out = halfblockRows(Buffer.from(m[2], "base64"), 40, maxRows);
     } catch {
       out = null;
     }
   }
-  halfblockCache.set(dataUrl, out);
+  halfblockCache.set(key, out);
   if (halfblockCache.size > HALFBLOCK_CACHE_MAX) {
     const oldest = halfblockCache.keys().next().value;
     if (oldest !== undefined) halfblockCache.delete(oldest);
   }
   return out;
+}
+
+/**
+ * Ước lượng token vision cho 1 ảnh (budget history). Công thức Anthropic:
+ * tokens ≈ w·h / 750, provider downscale ảnh >1.15MP ⇒ trần thực tế ~1600.
+ * Chỉ decode PREFIX của base64 (PNG: header nằm trong 24 byte đầu; JPEG: SOF
+ * thường trong 64KB) — không decode cả ảnh mỗi lần đếm token.
+ */
+const IMAGE_TOKEN_DEFAULT = 1600;
+
+export function estimateDataUrlTokens(dataUrl: string): number {
+  const du = parseDataUrl(dataUrl);
+  if (!du) return IMAGE_TOKEN_DEFAULT;
+  const head = Buffer.from(du.base64.slice(0, 90_000), "base64");
+  const size = imageSize(head);
+  if (!size || !size.width || !size.height) return IMAGE_TOKEN_DEFAULT;
+  return Math.min(IMAGE_TOKEN_DEFAULT, Math.max(50, Math.ceil((size.width * size.height) / 750)));
 }
 
 function pixelAt(rows: Uint8Array, w: number, x: number, y: number): [number, number, number] {

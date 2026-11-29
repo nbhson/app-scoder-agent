@@ -16,6 +16,7 @@
  */
 import { createHash } from "node:crypto";
 import type { ChatMessage, ToolSpec } from "./llm.js";
+import { contentImages, contentToText } from "./llm.js";
 
 export interface PromptMetrics {
   messages: number;
@@ -47,7 +48,11 @@ const short = (s: string): string => createHash("sha1").update(s).digest("hex").
 
 /** Chuỗi đặc trưng cho một message (role + content + tool_calls). */
 function messageKey(m: ChatMessage): string {
-  let s = m.role + "\u0000" + (m.content ?? "");
+  // Mảng parts: text + độ dài từng data URL (nội dung ảnh không băm nguyên văn
+  // — base64 vài MB mỗi message mỗi lần đo; prefix chỉ đổi khi message đổi).
+  let s = m.role + "\u0000" + contentToText(m.content);
+  const imgs = contentImages(m.content);
+  for (const url of imgs) s += "\u0003image:" + url.length;
   for (const tc of m.tool_calls ?? []) {
     const call = tc as unknown as {
       name?: string;
@@ -91,7 +96,7 @@ export function serializeTools(tools: ToolSpec[]): string {
  */
 const hashMemo = new WeakMap<
   object,
-  { role: string; content?: string | null; calls?: ChatMessage["tool_calls"]; nCalls: number; tcid?: string | null; hash: string }
+  { role: string; content?: ChatMessage["content"]; calls?: ChatMessage["tool_calls"]; nCalls: number; tcid?: string | null; hash: string }
 >();
 
 export function messageHashes(messages: ChatMessage[]): string[] {
@@ -138,7 +143,10 @@ export function promptMetrics(
   // này đến từ đâu". KHÔNG dùng historyText (chuỗi hash) ở đây.
   let messageChars = 0;
   for (const m of messages ?? []) {
-    messageChars += (m.content ?? "").length + (m.tool_call_id ?? "").length;
+    // Mảng parts: text + độ dài data URL (payload thật gửi đi — base64 là
+    // char của prompt, không đếm nó thì metrics giấu chi phí ảnh).
+    messageChars +=
+      contentToText(m.content).length + contentImages(m.content).reduce((n, u) => n + u.length, 0) + (m.tool_call_id ?? "").length;
     for (const tc of m.tool_calls ?? []) {
       const call = tc as unknown as {
         name?: string;

@@ -76,12 +76,60 @@ export interface AssistantMessage {
   reasoning?: string;
 }
 
+/**
+ * Multimodal content part (OpenAI wire shape — user ảnh đính kèm dùng
+ * `image_url` với data URL base64; OpenAI-compatible pass-through nguyên vẹn,
+ * Anthropic dịch sang block `{type:"image", source:{type:"base64"}}`).
+ */
+export interface ChatTextPart {
+  type: "text";
+  text: string;
+}
+export interface ChatImagePart {
+  type: "image_url";
+  image_url: { url: string };
+}
+export type ChatContentPart = ChatTextPart | ChatImagePart;
+export type ChatContent = string | ChatContentPart[];
+
 export interface ChatMessage {
   role: "system" | "user" | "assistant" | "tool";
-  content: string | null;
+  /** string = hội thoại text thuần (mặc định, giữ nguyên KV-cache); mảng parts
+   *  chỉ xuất hiện ở message user khi có ảnh đính kèm. */
+  content: ChatContent | null;
   tool_calls?: ToolCall[];
   tool_call_id?: string;
   name?: string;
+}
+
+/** Phần text của một message — mảng parts bỏ qua ảnh (chỉ chữ). */
+export function contentToText(content: ChatContent | null | undefined): string {
+  if (content == null) return "";
+  if (typeof content === "string") return content;
+  let out = "";
+  for (const p of content) if (p.type === "text") out += (out ? "\n" : "") + p.text;
+  return out;
+}
+
+/** Data URL của các ảnh đính kèm trong message (mảng parts → url list). */
+export function contentImages(content: ChatContent | null | undefined): string[] {
+  if (typeof content !== "string" && Array.isArray(content)) {
+    return content.filter((p): p is ChatImagePart => p.type === "image_url").map((p) => p.image_url.url);
+  }
+  return [];
+}
+
+/**
+ * Nội dung message user: KHÔNG có ảnh → chuỗi nguyên văn (mọi hành vi cũ và
+ * prefix cache giữ nguyên); có ảnh → mảng parts [text, ...images] theo OpenAI
+ * chat-completions format.
+ */
+export function buildUserContent(text: string, images?: string[]): ChatContent {
+  if (!images || images.length === 0) return text;
+  const parts: ChatContentPart[] = [];
+  if (text) parts.push({ type: "text", text });
+  for (const url of images) parts.push({ type: "image_url", image_url: { url } });
+  return parts;
 }
 
 export interface TokenUsage {

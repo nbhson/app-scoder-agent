@@ -1,4 +1,6 @@
 import type { ChatMessage } from "../llm/llm.js";
+import { contentToText } from "../llm/llm.js";
+import { estimateDataUrlTokens } from "../media/image.js";
 import { encode } from "gpt-tokenizer";
 import { readFileSync, readdirSync, statSync, realpathSync } from "node:fs";
 import { resolve, relative, isAbsolute } from "node:path";
@@ -58,7 +60,7 @@ export const PRUNED_TOOL_RESULT = "[pruned — old tool result]";
  */
 const tokenMemo = new WeakMap<
   object,
-  { content?: string | null; calls?: ChatMessage["tool_calls"]; nCalls: number; n: number }
+  { content?: ChatMessage["content"]; calls?: ChatMessage["tool_calls"]; nCalls: number; n: number }
 >();
 
 function messageTokens(m: ChatMessage): number {
@@ -66,13 +68,19 @@ function messageTokens(m: ChatMessage): number {
   if (hit && hit.content === m.content && hit.calls === m.tool_calls && hit.nCalls === (m.tool_calls?.length ?? 0)) {
     return hit.n;
   }
-  let text = m.content ?? "";
+  // Ảnh (mảng parts) không tokenize qua gpt-tokenizer — ước lượng theo công
+  // thức vision (w·h/750, clamp 1.6k) vì base64 vài MB sẽ cho số vô nghĩa.
+  let images = 0;
+  if (Array.isArray(m.content)) {
+    for (const p of m.content) if (p.type === "image_url") images += estimateDataUrlTokens(p.image_url.url);
+  }
+  let text = contentToText(m.content);
   if (m.tool_calls) for (const tc of m.tool_calls) text += tc.name + tc.arguments;
   let n: number;
   try {
-    n = encode(text).length;
+    n = encode(text).length + images;
   } catch {
-    n = Math.ceil(text.length / 4);
+    n = Math.ceil(text.length / 4) + images;
   }
   try {
     tokenMemo.set(m, { content: m.content, calls: m.tool_calls, nCalls: m.tool_calls?.length ?? 0, n });
@@ -84,11 +92,19 @@ function messageTokens(m: ChatMessage): number {
 
 const historyTokens = (msgs: ChatMessage[]) => msgs.reduce((n, m) => n + messageTokens(m), 0);
 
+/** Ký ước ảnh → số char để fast-path của historyPressure không under-count. */
+function imageCharsOf(content: ChatMessage["content"]): number {
+  if (!Array.isArray(content)) return 0;
+  let chars = 0;
+  for (const p of content) if (p.type === "image_url") chars += estimateDataUrlTokens(p.image_url.url) * 4;
+  return chars;
+}
+
 /** Char count (content + tool_call args) — không tokenize. */
 function historyChars(msgs: ChatMessage[]): number {
   let chars = 0;
   for (const m of msgs) {
-    chars += m.content?.length ?? 0;
+    chars += contentToText(m.content).length + imageCharsOf(m.content);
     // ChatMessage dùng shape {name, arguments}; history dựng từ JSONL resume có
     // thể mang shape OpenAI {function:{name,arguments}} — đọc cả hai, không crash.
     for (const tc of m.tool_calls ?? []) {

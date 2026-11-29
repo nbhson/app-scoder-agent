@@ -31,6 +31,8 @@ export interface CliArgs {
   modelsProvider?: string;
   modelsRefresh?: boolean;
   costLast?: number;
+  /** T8: `--image <path>` (lặp lại được) — ảnh đính kèm task một lượt (`scoder "<task>"`). */
+  images?: string[];
   /** P2.2: `scoder cost --router` — per-model/tier breakdown + route summary. */
   costRouter?: boolean;
   serveHost?: string;
@@ -73,6 +75,8 @@ OPTIONS
   -y, --yes                 Non-interactive mode (auto-approves commands)
   --permission <mode>       auto | ask | readonly (env SCODER_PERMISSION, default auto)
   --agent <name>            primary agent to run (default build; see /agent): build | plan | review | <custom>
+  --image <path>            attach image(s) to the task (repeatable; png/jpg/gif/webp, ≤3.4MB each).
+                            Model must support vision. In the TUI use /image <path> instead.
   --theme <name>            TUI palette: mission | paper | mono | light | high-contrast | solarized
                             (env SCODER_THEME, config "theme")
   --no-save                 Disable session auto-save to .scoder/sessions/
@@ -135,6 +139,12 @@ export function parseArgs(argv: string[]): CliArgs {
       case "--agent":
         args.agent = next();
         break;
+      case "--image": {
+        const p = next();
+        if (!p) throw new Error("Invalid --image value (expected a file path)");
+        (args.images ??= []).push(p);
+        break;
+      }
       case "--permission": {
         const mode = next();
         if (mode !== "auto" && mode !== "ask" && mode !== "readonly") {

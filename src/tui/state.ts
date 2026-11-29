@@ -11,7 +11,12 @@ import { toolPhase } from "./selectors.js";
 
 
 export type ChatItem =
-  | { kind: "user"; text: string }
+  | {
+      kind: "user";
+      text: string;
+      /** T8: data URL ảnh đính kèm (agent đã gửi multimodal) — preview halfblock. */
+      images?: string[];
+    }
   | { kind: "assistant"; text: string; streaming: boolean }
   | {
       kind: "tool";
@@ -172,6 +177,12 @@ export interface TuiState {
   routerTiers: Array<{ ref: string; tier: "small" | "large" }>;
   /** P2.2: "auto" when the run started with routing live, else pinned. */
   routingMode: "auto" | "pinned";
+  /**
+   * T8: ảnh đã staged qua `/image <path>` — đi kèm tin nhắn kế tiếp (cả run
+   * lẫn steer), xoá sau khi gửi. Living ở state để reducer-test được và
+   * input bar render danh sách mà không cần prop riêng.
+   */
+  pendingImages: Array<{ name: string; dataUrl: string }>;
 }
 
 /** One routed model's running totals (sidebar ROUTER tab). */
@@ -225,6 +236,7 @@ export function initialState(): TuiState {
     modelStats: {},
     routerTiers: [],
     routingMode: "pinned",
+    pendingImages: [],
   };
 }
 

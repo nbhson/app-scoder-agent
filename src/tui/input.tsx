@@ -45,6 +45,16 @@ export interface InputProps {
    * swallowing them here the reserved key would ALSO be typed into the line.
    */
   reservedRef?: React.MutableRefObject<Set<string>>;
+  /**
+   * T8: ảnh đã staged qua /image — render chip "📎 …" dưới dòng input để user
+   * thấy rõ tin kế tiếp sẽ đi kèm ảnh.
+   */
+  pendingImages?: Array<{ name: string }>;
+  /**
+   * T8: mồi cho usePaste — đường dẫn dán về máy. Trả về true nếu handler đã
+   * tiêu thụ paste (ví dụ: biến path ảnh thành đính kèm), buffer không đổi.
+   */
+  onPasteText?: (pasted: string) => boolean;
 }
 
 /**
@@ -116,7 +126,7 @@ export function windowInputLines(lines: string[], cursorLine: number, avail: num
 /** Suggestion overlay cap — @-list nhiều kết quả cũng không được đẩy layout. */
 const SUGG_WINDOW = 5;
 
-export function Input({ valueRef, value, onChange, onSubmit, historyRef, skillNames, agentRef, config, atSources, modalRef, reservedRef, maxRows = 6 }: InputProps): React.JSX.Element {
+export function Input({ valueRef, value, onChange, onSubmit, historyRef, skillNames, agentRef, config, atSources, modalRef, reservedRef, pendingImages, onPasteText, maxRows = 6 }: InputProps): React.JSX.Element {
   const histIdx = useRef<number | null>(null);
   const draft = useRef<string>("");
 
@@ -178,6 +188,9 @@ export function Input({ valueRef, value, onChange, onSubmit, historyRef, skillNa
     if (vimRef.current.mode === "normal") return; // normal mode bỏ qua paste (như chunk thường)
     const pasted = normalizePastedText(text);
     if (!pasted) return;
+    // T8: dán ĐƯỜNG DẪN ảnh (iTerm2/Finder copy file) → đính kèm, không gõ path
+    // vào buffer. Handler trả true khi đã tiêu thụ (kèm notice của riêng nó).
+    if (onPasteText?.(pasted)) return;
     const next = valueRef.current + pasted;
     valueRef.current = next;
     onChange(next);
@@ -460,6 +473,14 @@ export function Input({ valueRef, value, onChange, onSubmit, historyRef, skillNa
       {hiddenAbove > 0 && <Text dimColor>  ⋮ +{hiddenAbove} line{hiddenAbove > 1 ? "s" : ""} above</Text>}
       {lineNodes}
       {hiddenBelow > 0 && <Text dimColor>  ⋮ +{hiddenBelow} line{hiddenBelow > 1 ? "s" : ""} below</Text>}
+      {/* T8: ảnh staged — tin nhắn kế tiếp sẽ gửi kèm (/image <path> để thêm). */}
+      {pendingImages && pendingImages.length > 0 && (
+        <Text color={theme.accent}>
+          {"  📎 "}
+          {pendingImages.map((p) => p.name).join(" · ")}
+          <Text dimColor>{` — ảnh sẽ gửi kèm tin nhắn tiếp theo (Enter) · /image clear để gỡ`}</Text>
+        </Text>
+      )}
       {candidates && <Text dimColor>  {candidates}  (tab completes)</Text>}
       {vimMode === "normal" && <Text dimColor>  -- NORMAL -- h/l/w/b/e · x · i/a/A insert · Enter send · Shift+Enter newline</Text>}
     </Box>

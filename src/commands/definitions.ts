@@ -52,6 +52,7 @@ export const BUILTIN_COMMANDS: CommandDef[] = [
   { name: "/skill", aliases: [], description: "list skills, or load one into context: /skill <name>", usage: "/skill [name]", visibility: "public", source: "builtin" },
   { name: "/mcp", aliases: [], description: "MCP servers & tools: /mcp [server] [tool] [json|text]", usage: "/mcp [server [tool [json]]]", visibility: "public", source: "builtin" },
   { name: "/permission", aliases: [], description: "view or switch permission mode: /permission <auto|ask|readonly> (Shift+P cycles)", usage: "/permission [auto|ask|readonly]", visibility: "public", source: "builtin" },
+  { name: "/image", aliases: ["/img", "/attach"], description: "đính kèm ảnh vào tin nhắn kế tiếp: /image <path> [path…] · /image clear (png/jpg/gif/webp ≤3.4MB, tối đa 4; dán path ảnh hoặc Ctrl+V ảnh từ clipboard cũng attach)", usage: "/image <path|clear>", visibility: "tui-only", source: "builtin" },
   { name: "/log", aliases: [], description: "harness log in the full-screen viewer: /log [cat] (all|llm|tool|mcp|sub|evt)", usage: "/log [cat]", visibility: "tui-only", source: "builtin" },
   { name: "/view", aliases: ["/viewer"], description: "newest tool output / diff in the full-screen viewer — the escape hatch for \"… truncated\" lines", usage: "/view", visibility: "tui-only", source: "builtin" },
   { name: "/shortcut", aliases: ["/shortcuts", "/keys"], description: "all keybindings in the full-screen viewer", usage: "/shortcut", visibility: "tui-only", source: "builtin" },

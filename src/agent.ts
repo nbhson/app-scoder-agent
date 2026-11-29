@@ -1,6 +1,6 @@
 import type { AgentConfig } from "./config/config.js";
 import { loadPermissionLists, loadPolicyRules, loadSavedApprovals, adaptiveToolOutputChars } from "./config/config.js";
-import { LlmError, redactSecrets, type ChatMessage, type ChatResult, type ToolCall, type ToolSpec } from "./llm/llm.js";
+import { LlmError, redactSecrets, buildUserContent, contentToText, type ChatMessage, type ChatResult, type ToolCall, type ToolSpec } from "./llm/llm.js";
 import { parseToolArgsCached } from "./llm/tool-args.js";
 import type {ToolResult} from "./tools/types.js";
 import { createClientRuntime, createSwappedRuntime, resolveSwapConnection } from "./agent/provider-runtime.js";
@@ -464,13 +464,15 @@ export class Agent {
    * Steer: user input delivered at the NEXT safe step boundary (pattern from
    * opencode "steer by default"). Injected as a user message before the next
    * LLM call; resets the doom-loop text-allowance once for the whole batch.
+   * `images` — data URL đính kèm (TUI /image khi agent đang chạy).
    */
-  steer(text: string): void {
-    this.steerInbox.steer(text);
+  steer(text: string, images?: string[]): void {
+    this.steerInbox.steer(text, images);
     const t = text.trim();
-    if (!t) return;
-    this.events.append({ type: "steer.enqueued", mode: "steer", text: t });
-    this.emit({ type: "steer_queued", mode: "steer", text: t });
+    if (!t && !images?.length) return;
+    const label = t || `📎 ${images?.length ?? 0} ảnh`;
+    this.events.append({ type: "steer.enqueued", mode: "steer", text: label });
+    this.emit({ type: "steer_queued", mode: "steer", text: label });
     this.emit({ type: "queue", ...this.steerInbox.counts() });
   }
 
@@ -485,8 +487,8 @@ export class Agent {
   }
 
   /** Drain the steering inbox; delivered at the top of the next step. */
-  private drainSteerInbox(): string[] {
-    return this.steerInbox.drain().map((x) => x.text);
+  private drainSteerInbox(): Array<{ text: string; images?: string[] }> {
+    return this.steerInbox.drain().map((x) => ({ text: x.text, images: x.images }));
   }
 
   /** `/btw` không arg mở lại đáp án gần nhất (Claude Code) — chỉ sống trong phiên. */
@@ -1408,8 +1410,10 @@ export class Agent {
   /**
    * Autonomous closed loop:
    * task -> LLM plans -> tool calls -> build -> on failure: read error, patch, retry.
+   * `images`: data URL đính kèm — message user đầu tiên gửi dạng multimodal
+   * parts (chat ảnh, TUI /image). Không ảnh ⇒ content vẫn là chuỗi nguyên văn.
    */
-  async run(task: string): Promise<AgentRunResult> {
+  async run(task: string, images?: string[]): Promise<AgentRunResult> {
     if (!this.config.apiKey) {
       throw new Error(
         "No API key configured. Set SCODER_API_KEY or OPENAI_API_KEY (or put apiKey in .scoderrc.json).",
@@ -1417,7 +1421,7 @@ export class Agent {
     }
     this.enterRun();
     try {
-      return await this.runBody(task);
+      return await this.runBody(task, images);
     } catch (err) {
       // runLoop releases on its own; this covers throws during SETUP,
       // before the loop ever started (a stuck flag would wedge the agent).
@@ -1426,7 +1430,7 @@ export class Agent {
     }
   }
 
-  private async runBody(task: string): Promise<AgentRunResult> {
+  private async runBody(task: string, images?: string[]): Promise<AgentRunResult> {
     // WARMUP: lượt thật thắng request prefill đang chạy nền (xem warmup()).
     await this.settleWarmup();
 
@@ -1479,6 +1483,7 @@ export class Agent {
       buildCmd,
       task,
       pendingContext: this.promptContext.takePendingContext(),
+      images,
     });
     // Phiên bản system prompt được ghi vào log — giúp so sánh chất lượng
     // giữa các phiên bản prompt khi phân tích JSONL.
@@ -1513,7 +1518,7 @@ export class Agent {
     for (let i = this.messages.length - 1; i >= 0; i--) {
       const m = this.messages[i];
       if (m.role !== "user") continue;
-      if (this.isReminderTail(String(m.content ?? ""))) continue;
+      if (this.isReminderTail(contentToText(m.content))) continue;
       this.messages = this.messages.slice(0, i);
       return;
     }
@@ -1527,20 +1532,20 @@ export class Agent {
     );
   }
 
-  async runTurn(task: string): Promise<AgentRunResult> {
+  async runTurn(task: string, images?: string[]): Promise<AgentRunResult> {
     if (this.messages.length === 0) {
-      return this.run(task);
+      return this.run(task, images);
     }
     this.enterRun();
     try {
-      return await this.runTurnBody(task);
+      return await this.runTurnBody(task, images);
     } catch (err) {
       this.runActive = false;
       throw err;
     }
   }
 
-  private async runTurnBody(task: string): Promise<AgentRunResult> {
+  private async runTurnBody(task: string, images?: string[]): Promise<AgentRunResult> {
     // WARMUP: thường đã settle ở run() đầu; await lại cho chắc (race /clear+
     // warm-up + runTurn ngay lập tức).
     await this.settleWarmup();
@@ -1567,7 +1572,7 @@ export class Agent {
     this.verifyStrikes = 0;
     this.lastVerifySignature = "";
     for (const content of this.promptContext.takePendingContext()) this.messages.push({ role: "user", content });
-    this.messages.push({ role: "user", content: task });
+    this.messages.push({ role: "user", content: buildUserContent(task, images) });
     // Cùng một dấu mốc run_start mà run() phát — UI reset anchor per-run ở đó.
     this.emitRunBoundary(rawTask, buildCmd, task);
     this.rebuildToolList();

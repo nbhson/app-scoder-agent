@@ -6,6 +6,7 @@ import { buildRepoMap } from "../context/repo-map.js";
 import { buildSystemPrompt, buildEnvInfo, buildSkillsBlock, buildAgentsBlock, buildMcpBlock } from "../context/prompt-builder.js";
 import { discoverSkills, findSkill, type Skill } from "../context/skills.js";
 import type { ChatMessage } from "../llm/llm.js";
+import { buildUserContent } from "../llm/llm.js";
 import { formatWorkingMemory, memoryIsMeaningful, type WorkingMemory } from "../context/memory.js";
 
 /** Compaction prompt fragment that preserves the working-memory ledger. */
@@ -25,11 +26,13 @@ export interface BuildRunMessagesInput {
   buildCmd: string;
   task: string;
   pendingContext: string[];
+  /** T8: data URL ảnh đính kèm tin nhắn đầu (chat multimodal). */
+  images?: string[];
 }
 
 /** Build the first system/user message batch without changing prompt composition or order. */
 export function buildRunMessages(input: BuildRunMessagesInput): ChatMessage[] {
-  const { config, primaryDef, skills, buildCmd, task, pendingContext } = input;
+  const { config, primaryDef, skills, buildCmd, task, pendingContext, images } = input;
   const skillsBlock = buildSkillsBlock(skills);
   const agentsGuideBlock = buildAgentGuideBlock(config.workdir, task);
   // P0-10: REPO MAP rời khỏi system prompt. Map mô tả TRẠNG THÁI repo — mỗi
@@ -64,7 +67,7 @@ export function buildRunMessages(input: BuildRunMessagesInput): ChatMessage[] {
             repoMapBlock,
         }]
       : []),
-    { role: "user", content: task },
+    { role: "user", content: buildUserContent(task, images) },
   ];
 }
 

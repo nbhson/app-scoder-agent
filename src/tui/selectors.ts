@@ -163,12 +163,16 @@ export function estimateMarkdownRows(text: string, width = EST_WIDTH): number {
  * Assistant items dùng estimateMarkdownRows (block-aware); các kind khác giữ
  * heuristic đơn giản vì render gần như 1:1 với text.
  */
+/** Số dòng halfblock preview cho MỖI ảnh đính kèm của user message (T8). */
+export const ATTACH_PREVIEW_ROWS = 8;
+
 export function estimateItemRows(item: ChatItem): number {
   switch (item.kind) {
     case "user":
       // Render: marginTop 1 + border-left box paddingX 1, wrap theo chat width
       // (~60–96 cột). 60 là giả định hẹp an toàn (over-estimate nhẹ).
-      return 2 + wrapEstimate(item.text ?? "", 60);
+      // T8: mỗi ảnh ≤ ATTACH_PREVIEW_ROWS dòng halfblock + 1 dòng caption.
+      return 2 + wrapEstimate(item.text ?? "", 60) + (item.images?.length ?? 0) * (ATTACH_PREVIEW_ROWS + 1);
     case "assistant":
       // +1 marginTop; streaming raw text dùng wrap đơn giản (chưa qua markdown).
       return item.streaming
