@@ -1,6 +1,6 @@
 {
   "name": "s-app-scoder-agent",
-  "version": "1.8.2",
+  "version": "1.9.0",
   "description": "Autonomous coding agent CLI — writes, edits, and builds code autonomously until the project compiles without errors.",
   "type": "module",
   "main": "dist/index.js",
