@@ -3,6 +3,17 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.10.1] — 2026-11-29
+
+### Fixed
+
+- **Sidebar panel no longer bleeds outside its border** — v1.10 painted the
+  sidebar border ring with `sidebarBg`; a border glyph is centered inside its
+  cell, so half a cell of panel tone showed on the top/right/bottom of the
+  line and read as stray padding. The ring now uses the main background (like
+  every other bordered surface): the panel tone starts flush with the inner
+  edge of the border line.
+
 ## [1.10.0] — 2026-11-29
 
 ### Added
