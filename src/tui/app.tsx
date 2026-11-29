@@ -50,7 +50,7 @@ import { fileIndex } from "./at-complete.js";
 import { newContentPill, scrollThumb, tailAnchor } from "./scrollbar.js"; // A5 scroll affordances
 import { formatShortcuts } from "./shortcuts.js"; // /shortcut cheat sheet
 import { getTheme, setActiveTheme, theme } from "./theme.js";
-import { installThemeColors } from "./terminal-colors.js"; // T-09d OSC 10/11 custody
+import { installThemeColors, paintThemeColors } from "./terminal-colors.js"; // T-09d OSC 10/11 custody
 import { boxBorderStyle, charset, isAsciiMode } from "./charset.js";
 import { PermissionModal } from "./permission-modal.js"; // T2
 import { nextSidebarTab, Sidebar, type SidebarTab } from "./sidebar.js"; // sidebar opencode
@@ -104,6 +104,9 @@ export function TuiApp({ config, initialTask, initialImages }: TuiAppProps): Rea
   const bumpFrame = useCallback(() => bump((n) => n + 1), []);
   useEffect(() => {
     setActiveTheme(getTheme(cfg.workdir, cfg.theme, cfg.background));
+    // T-09d: config-driven theme change must re-point the terminal defaults too
+    // (uncolored <Text> follows OSC 10). Deduped — no double write at startup.
+    paintThemeColors(theme, process.stdout);
     bumpFrame();
   }, [cfg.workdir, cfg.theme, cfg.background, bumpFrame]);
   const [state, setState] = useState<TuiState>(initialState);

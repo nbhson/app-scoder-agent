@@ -6,7 +6,7 @@
  */
 import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { encodeOscRgb, setTerminalColors, installThemeColors } from "../dist/tui/terminal-colors.js";
+import { encodeOscRgb, setTerminalColors, installThemeColors, paintThemeColors } from "../dist/tui/terminal-colors.js";
 
 const ST = "\x1b\\";
 
@@ -90,5 +90,40 @@ describe("installThemeColors (paint + OSC 110/111 reset)", () => {
     const restore = installThemeColors({ background: "#151020", text: "#e6e2f0" }, out);
     restore();
     assert.deepEqual(out.writes, []);
+  });
+});
+
+describe("paintThemeColors (hot-swap /theme, /bg)", () => {
+  // Module-level dedupe cache → mỗi case dùng theme riêng, khác nhau nên không
+  // ảnh hưởng thứ tự; case "dedupe" chạy ngay sau paint cùng cặp để bắt trạng thái.
+  it("paint theme mới → ghi OSC 10/11; paint LẶP cặp cũ → không ghi thêm", () => {
+    const out = fakeStdout();
+    paintThemeColors({ text: "#26221c", background: "#ffffec" }, out);
+    assert.deepEqual(out.writes, [
+      `\x1b]10;rgb:26/22/1c${ST}`,
+      `\x1b]11;rgb:ff/ff/ec${ST}`,
+    ]);
+    paintThemeColors({ text: "#26221c", background: "#ffffec" }, out);
+    assert.equal(out.writes.length, 2, "dedupe: cặp fg/bg không đổi → im lặng (startup install + mount effect)");
+  });
+  it("đổi theme → ghi cặp mới (default fg không giữ màu theme cũ)", () => {
+    const out = fakeStdout();
+    paintThemeColors({ text: "#e6e2f0", background: "#151020" }, out);
+    out.writes.length = 0;
+    paintThemeColors({ text: "#26221c", background: "#ffffec" }, out);
+    assert.deepEqual(out.writes, [
+      `\x1b]10;rgb:26/22/1c${ST}`,
+      `\x1b]11;rgb:ff/ff/ec${ST}`,
+    ]);
+  });
+  it("bg → off: trả background slot về terminal (OSC 111), fg vẫn paint", () => {
+    const out = fakeStdout();
+    paintThemeColors({ text: "#000000", background: "#ff0000" }, out); // đổi cặp để chắc không dedupe
+    out.writes.length = 0;
+    paintThemeColors({ text: "#000000", background: undefined }, out);
+    assert.deepEqual(out.writes, [
+      `\x1b]111${ST}`, // reset bg trước
+      `\x1b]10;rgb:00/00/00${ST}`, // fg slot (bg null → không ghi 11)
+    ]);
   });
 });

@@ -54,13 +54,35 @@ export function setTerminalColors(stdout: Stdout, colors: { foreground?: string 
  * ships no text/background or colors are suppressed.
  */
 export function installThemeColors(theme: Theme, stdout: Stdout): () => void {
-  if (colorsSuppressed() || !theme.background || !theme.text) return (): void => {};
-  setTerminalColors(stdout, { foreground: theme.text, background: theme.background });
+  paintThemeColors(theme, stdout);
+  if (colorsSuppressed() || (!theme.text && !theme.background)) return (): void => {};
   let done = false;
   return (): void => {
     if (done) return;
     done = true;
+    lastPainted = null;
     // 110 = reset foreground, 111 = reset background (xterm/VTE/kitty/iTerm…).
     stdout.write(`${OSC}110${ST}${OSC}111${ST}`);
   };
+}
+
+/** Last (fg, bg) we actually painted — hot-swaps re-paint only on change. */
+let lastPainted: { fg: string | null; bg: string | null } | null = null;
+
+/**
+ * Hot-swap entry (/theme, /bg, config change): re-point the terminal defaults
+ * at the NEW theme. Uncolored <Text> (log rows, section values) follows OSC 10
+ * — without this the default fg would stay the PREVIOUS theme's color, which
+ * on a light palette reads as illegible ghost text. No-op when the pair is
+ * unchanged (startup install + first mount effect must not double-write).
+ */
+export function paintThemeColors(theme: Theme, stdout: Stdout): void {
+  if (colorsSuppressed()) return;
+  const fg = theme.text ?? null;
+  const bg = theme.background ?? null;
+  if (lastPainted && lastPainted.fg === fg && lastPainted.bg === bg) return;
+  // bg painted → off: hand the background slot back to the terminal.
+  if (lastPainted && lastPainted.bg && !bg) stdout.write(`${OSC}111${ST}`);
+  setTerminalColors(stdout, { foreground: fg, background: bg });
+  lastPainted = { fg, bg };
 }

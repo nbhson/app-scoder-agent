@@ -349,7 +349,9 @@ One leak hex cannot cover: a plain `<Text>` with no `color` renders in the
 **terminal's default foreground** (Ink inherits a `backgroundColor` down the tree
 but not a foreground). So at the TUI boundary the app paints the terminal
 defaults — `OSC 10; <theme.text>` and `OSC 11; <theme.background>` — and resets
-them on exit with `OSC 110/111`. It deliberately **never queries stdin** for the
+them on exit with `OSC 110/111`. `/theme` and `/bg` hot-swaps **re-paint** the
+same sequences (deduped), otherwise unstyled text would keep the PREVIOUS
+palette's default — the bug that made paper's log rows look pale lavender. It deliberately **never queries stdin** for the
 old values (a query would race the app's own input and swallow keystrokes), so
 restoration is a reset-to-default, the same contract vim/htop use. `mono` ships
 no `text`/`background`, so it is left completely untouched.

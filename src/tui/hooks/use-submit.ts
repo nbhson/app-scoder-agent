@@ -12,6 +12,7 @@ import { parseSlashCommand } from "../../commands/definitions.js";
 import { detectPastedImagePath, loadImageAttachment, captureClipboardAttachment, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_PER_MESSAGE } from "../../media/attach.js";
 import { applyEvent, type TuiState } from "../state.js";
 import { THEMES, useNamedTheme, setActiveBackground, theme } from "../theme.js";
+import { paintThemeColors } from "../terminal-colors.js";
 
 export function useSubmit(deps: {
   cfg: AgentConfig;
@@ -193,6 +194,9 @@ export function useSubmit(deps: {
             return;
           }
           pushNotice(useNamedTheme(slash.arg.trim()), "info");
+          // T-09d: uncolored <Text> follows the terminal default fg (OSC 10) —
+          // re-point it at the new palette, else it keeps the OLD theme's color.
+          paintThemeColors(theme, process.stdout);
           bumpFrame();
           return;
         }
@@ -208,6 +212,7 @@ export function useSubmit(deps: {
             return;
           }
           pushNotice(setActiveBackground(arg), "info");
+          paintThemeColors(theme, process.stdout); // same OSC-10/11 reason as /theme
           bumpFrame();
           return;
         }

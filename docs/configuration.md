@@ -106,7 +106,8 @@ it (it also accepts inline per-color overrides). Since v1.11 every palette excep
 `mono` is **self-contained truecolor** — foreground and background are all hex,
 WCAG-AA checked against the palette's own surfaces — so the app looks identical on
 any terminal regardless of its ANSI profile or light/dark mode; the TUI even sets
-the terminal's default fg/bg on entry (`OSC 10/11`) and resets them on exit.
+the terminal's default fg/bg on entry (`OSC 10/11`), re-points them on every
+`/theme`/`/bg` hot-swap, and resets them on exit.
 `.scoder/theme.json` also accepts a `text` key (the default-foreground color) and
 `sidebarBg` (an explicit panel tone overriding the auto-derivation).
 
