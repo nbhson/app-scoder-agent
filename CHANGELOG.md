@@ -3,6 +3,18 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.11.2] — 2026-11-29
+
+### Fixed
+
+- **Paper (and every light surface) no longer renders ghost text** — the faint
+  sidebar labels, tab names, hints and timestamps came from Ink's `dimColor`
+  (SGR attribute `2`), which macOS Terminal draws as ~50% OPACITY of whatever
+  the foreground is: on `#ffffec` that is invisible regardless of the palette.
+  All 140+ `dimColor` usages across 14 TUI files now use the explicit
+  `theme.dim` token (WCAG-AA hex, identical on every terminal) or the row's own
+  token color; bold/strikethrough attributes are untouched.
+
 ## [1.11.1] — 2026-11-29
 
 ### Changed
