@@ -3,6 +3,21 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.11.4] — 2026-11-29
+
+### Fixed
+
+- **No rendered string depends on the terminal's default foreground anymore**
+  — markdown table body cells, inline `**bold**`/`*italic*` segments, harness
+  -log row bodies, diff context lines, sidebar values without an explicit
+  color and the palette/ask-user input echoes all follow the TERMINAL default
+  (OSC 10). When that default disagreed with the palette (e.g. a stale value
+  after `/theme mission` on terminals that cached the old paint), table left
+  columns and code spans went near-invisible on dark themes. Every one of
+  those spots now carries an explicit token (`theme.text` body / `theme.dim`
+  quiet text); `renderInline()` gained an ink parameter for its plain
+  segments. OSC 10/11 custody stays as a safety net.
+
 ## [1.11.3] — 2026-11-29
 
 ### Fixed
