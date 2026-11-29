@@ -3,6 +3,36 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.11.0] — 2026-11-29
+
+### Changed
+
+- **Palettes are now fully self-contained (truecolor, terminal-independent)** —
+  every built-in palette except `mono` ships truecolor hex FOREGROUNDS (the
+  former ANSI-16 names drifted with the terminal's palette/light-dark profile
+  and washed out on light system themes). Each palette also carries a `text`
+  token (the default foreground) and was tuned so **every token clears WCAG AA
+  (≥4.5:1, borders ≥3:1) against BOTH its own background and the derived
+  sidebar panel** — enforced permanently by contrast tests.
+- **`/bg` / `--bg` / `SCODER_BG` values are normalized to `#rrggbb`** —
+  `gray` → `#808080`, `ansi256(17)` → `#00005f` — so even user-chosen
+  backgrounds render identically everywhere.
+- Diff stripes, the active-tab pill, and the input cursor no longer hardcode
+  ANSI names: they read theme tokens and pick a guaranteed-legible ink via
+  `readableOn()` (pure black/white, ≥4.5:1 on the swatch).
+
+### Added
+
+- **Terminal-default custody (OSC 10/11)** — a plain unstyled `<Text>` follows
+  the TERMINAL's default foreground (Ink cannot inherit a foreground), the one
+  color layer hex cannot reach. `scoder tui` now paints the palette's
+  `text`/`background` onto the terminal defaults at startup and resets them
+  (OSC 110/111) on exit — no stdin query round-trip, so real keystrokes are
+  never at risk, and unstyled text stays legible on any machine's terminal.
+  No-op for `mono`, `NO_COLOR`/`SCODER_PLAIN`/`TERM=dumb`.
+- `.scoder/theme.json` accepts `text` (default foreground) alongside
+  `background`/`sidebarBg`.
+
 ## [1.10.2] — 2026-11-29
 
 ### Changed
