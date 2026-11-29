@@ -3,6 +3,30 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.10.0] — 2026-11-29
+
+### Added
+
+- **Every palette ships its own default background** (T-09c). Setting no
+  `background` anywhere no longer means "transparent terminal mirror" —
+  `mission` → `#151020` (deep indigo), `paper` → `#f6f3ec`, `light` →
+  `#eaeaea`, `high-contrast` → `#000000`, `solarized` → `#002b36`
+  (official base03). Colors are truecolor hex on purpose: ANSI-16 *names*
+  are remapped by the terminal and drift with its light/dark profile,
+  which is exactly the "text follows the terminal theme" flicker users
+  saw. `mono` keeps NO background — it is the `NO_COLOR`/dumb-terminal
+  fallback and must stay on the raw canvas. `/theme` now adopts the new
+  palette's background unless you set an explicit one (`/bg`, `--bg`,
+  `SCODER_BG`, rc, theme.json) — explicit choices survive palette
+  switches; `off` forces transparent everywhere.
+- **Auto-toned sidebar panel** — the right rail renders on a derived
+  `sidebarBg`: same hue as the background, shifted 10% lightness. The
+  shift adapts (dark surface → lighter panel, light surface → darker
+  panel) so sidebar details keep standing out from the chat pane
+  without washing out. Pin a custom tone via `sidebarBg` inline in
+  `.scoder/theme.json`. `/bg list` shows both colors; `/bg <color>`
+  re-derives the panel automatically.
+
 ## [1.9.1] — 2026-11-29
 
 ### Fixed
