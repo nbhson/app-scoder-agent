@@ -1,11 +1,43 @@
-◉ flowchart chain · 10 nodes · 9 edges · chain layout
-┌──────┐  ┌────────┐   ┌───────────┐   ┌───────────┐   ┌────────┐
-│ Plan │─▶│ Design │──▶│ Implement │──▶│ Unit test │──▶│ Review │
-└──────┘  └────────┘   └───────────┘   └───────────┘   └────────┘
-     ┌──────────────────────────────────────────────────────╯
-     ▼
-┌─────────┐   ┌───────────┐   ┌──────┐   ┌─────────┐   ┌─────────┐
-│ Staging │──▶│ Perf test │──▶│ Docs │──▶│ Release │──▶│ Monitor │
-└─────────┘   └───────────┘   └──────┘   └─────────┘   └─────────┘
+◉ flowchart TD · 10 nodes · 9 edges
+  ┌──────┐
+  │ Plan │
+  └──────┘
+      ▼
+ ┌────────┐
+ │ Design │
+ └────────┘
+      ▼
+┌───────────┐
+│ Implement │
+└───────────┘
+      ▼
+┌───────────┐
+│ Unit test │
+└───────────┘
+      ▼
+ ┌────────┐
+ │ Review │
+ └────────┘
+      ▼
+ ┌─────────┐
+ │ Staging │
+ └─────────┘
+      ▼
+┌───────────┐
+│ Perf test │
+└───────────┘
+      ▼
+  ┌──────┐
+  │ Docs │
+  └──────┘
+      ▼
+ ┌─────────┐
+ │ Release │
+ └─────────┘
+      ▼
+ ┌─────────┐
+ │ Monitor │
+ └─────────┘
+• flowchart LR is wider than the terminal — redrawn top-down
 export: npx @mermaid-js/mermaid-cli
   -i .scoder/diagrams/diagram-e5f8ad.mmd -o diagram.svg

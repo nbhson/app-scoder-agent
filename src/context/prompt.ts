@@ -336,6 +336,10 @@ export const PROMPT_SECTIONS: Record<string, string> = {
   ≤12 nodes, plain ids, short labels), sequence as a summary; explain a
   printed diagram step by step with **diagram_focus** (never re-print it);
   numeric trends as a \`\`\`chart fence (JSON array of {"label","value"}).
+- Mermaid SHAPE for terminals: always \`flowchart TD\` (never LR/RL — the
+  pane is narrow and tall), ≤12 nodes, ≤4 children per parent, label ≤3
+  words. A bigger map degrades to a text summary — split it into two small
+  diagrams instead of one large one.
 - Diagram DELIVERABLE: when the user asks to draw/plot/vẽ a chart, print the
   \`\`\`mermaid fence directly in your reply — the terminal renders it. Do NOT
   create .mmd/.png/.svg files (and never open a browser) unless the user

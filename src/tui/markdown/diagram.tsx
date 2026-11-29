@@ -356,15 +356,18 @@ function exportHintLines(file: string | null, width: number): string[] {
 }
 
 /** Cell kind → text props: boxes/edges stay quiet, labels carry the meaning.
- *  `active` marks cells belonging to the focused node (P2.3 diagram_focus). */
+ *  `active` marks cells belonging to the focused node (P2.3 diagram_focus).
+ *  Labels paint theme.text EXPLICITLY (08cad15 rule): a bare `bold` rides the
+ *  terminal default foreground, which on terminals that ignore OSC 10 reads as
+ *  ghost text over the painted background — the whole chart looked broken. */
 function cellStyle(kind: CellKind, active = false): { color?: string; bold?: boolean } {
   switch (kind) {
     case "box": return active ? { color: theme.accent } : { color: theme.mermaid };
     case "arrow": return { color: theme.mermaid };
     case "edge": return { color: theme.dim };
-    case "label": return active ? { color: theme.accent, bold: true } : { bold: true };
+    case "label": return active ? { color: theme.accent, bold: true } : { color: theme.text, bold: true };
     case "elabel": return { color: theme.accent };
-    default: return {};
+    default: return { color: theme.text };
   }
 }
 

@@ -10,13 +10,18 @@
  *  - `layered` — Sugiyama-style bands, one layer per rank. Used whenever the
  *    graph fits the pane (the common case for branching flowcharts). When the
  *    height budget is the only blocker, the routing band tightens (3 → 2 → 1)
- *    before the graph gives up its shape.
+ *    before the graph gives up its shape; when WIDTH is the blocker (a wide
+ *    fan-out), a final pass wraps over-wide layers into stacked rows.
  *  - `strip`   — topological order flowed into wrapped rows of boxes joined by
  *    `──▶`, with a `┌───┘` connector where the chain wraps. Used for long
  *    chains (version timelines) that would be taller than the viewport — and
  *    ONLY chains: strip draws edges between consecutive nodes in the order,
  *    so a branching graph would lose most of its edges. When the drawn share
  *    is too low, strip returns null and the caller degrades to the summary.
+ *
+ * `flowchart LR/RL` is honoured while it fits; when it cannot, the same
+ * topology is redrawn TD/BT (with a note) before any strip fallback — the
+ * transcript is vertical, so transposing keeps every edge on screen.
  *
  * Pure module: no Ink, no I/O, never throws. Every failure path returns null
  * so diagram.tsx falls back to the structured summary — the TUI shows a
@@ -672,12 +677,18 @@ function cornersFor(shape: NodeShape): string[] {
 
 interface BoxSize { lines: string[]; w: number; h: number }
 
-/** Wrap each label into ≤ maxLines lines of ≤ cap-4 cells, then size its box. */
-function sizeBoxes(g: FlowGraph, cap: number, maxLines: number): Map<string, BoxSize> {
+/** Wrap each label into ≤ maxLines lines of ≤ cap-4 cells, then size its box.
+ *  `truncateWords` (wrap pass): clip single words wider than the box instead
+ *  of refusing the cap — a truncated label still beats no chart at all. */
+function sizeBoxes(g: FlowGraph, cap: number, maxLines: number, truncateWords = false): Map<string, BoxSize> {
   const sizes = new Map<string, BoxSize>();
   const inner = Math.max(1, cap - 4);
   for (const node of g.nodes) {
-    let lines = wrapCells(node.label || node.id, inner);
+    let text = node.label || node.id;
+    if (truncateWords) {
+      text = text.split(/(\s+)/).map((t) => (/\s/.test(t) || measure(t) <= inner ? t : clipCells(t, inner))).join("");
+    }
+    let lines = wrapCells(text, inner);
     if (lines.length > maxLines) {
       lines = lines.slice(0, maxLines);
       lines[maxLines - 1] = clipCells(lines[maxLines - 1], inner);
@@ -769,6 +780,8 @@ interface LayoutOpts {
   band?: number;
   /** Layered only: cross-axis gap between siblings (default GAP; 1 = compact). */
   gap?: number;
+  /** Layered only: stack over-wide layers into width-fitting runs (last resort). */
+  wrap?: boolean;
 }
 
 /**
@@ -787,49 +800,79 @@ function layeredLayout(g: FlowGraph, opts: LayoutOpts): Raster | null {
 
   const { layers, back } = rankLayers(graph);
   if (layers.length === 0) return null;
+  const wrap = opts.wrap === true && rankVertical;
   // A cap that would split a WORD is rejected: boxes get taller, not chopped
   // up. Chains with long single words fall through to strip layout, which has
-  // a wider cap and wraps at box level.
-  const wordsFit = graph.nodes.every((n) => {
+  // a wider cap and wraps at box level. In WRAP mode the last resort wins
+  // over degrading to the summary: long words are truncated with `…`.
+  const wordsFit = wrap || graph.nodes.every((n) => {
     const longest = (n.label || n.id).split(/\s+/).reduce((m, w) => Math.max(m, measure(w)), 0);
     return longest <= opts.cap - 4;
   });
   if (!wordsFit) return null;
-  const sizes = sizeBoxes(graph, opts.cap, 2);
+  const sizes = sizeBoxes(graph, opts.cap, 2, wrap);
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const crossOf = (id: string): number => (rankVertical ? sizes.get(id)!.w : sizes.get(id)!.h);
   const rankOf = (id: string): number => (rankVertical ? sizes.get(id)!.h : sizes.get(id)!.w);
 
+  // Cross budget: the pane width minus the detour gutters (TD/BT), or the
+  // row budget (LR/RL). `wrap` caps the drawing width and splits every
+  // over-wide layer into runs of ≤ budget cells, stacked as extra bands.
   const layerCross = layers.map((L) => L.reduce((s, id) => s + crossOf(id), 0) + gap * (L.length - 1));
-  const innerCross = layerCross.reduce((m, v) => Math.max(m, v), 0);
+  const widest = layerCross.reduce((m, v) => Math.max(m, v), 0);
+  const budget = (rankVertical ? opts.width : opts.maxRows) - MARGIN * 2;
+  const innerCross = wrap ? Math.min(widest, budget) : widest;
   // Side gutters: a long edge that has to skip a layer detours through them
   // instead of being dropped (see the Z-route candidates in `routeEdge`).
   const totalCross = innerCross + MARGIN * 2;
 
+  const runsOf = (L: string[]): string[][] => {
+    if (!wrap) return [L];
+    const out: string[][] = [];
+    let cur: string[] = [];
+    let cross = 0;
+    for (const id of L) {
+      const w = crossOf(id);
+      if (cur.length > 0 && cross + gap + w > innerCross) { out.push(cur); cur = []; cross = 0; }
+      cur.push(id);
+      cross += (cur.length > 1 ? gap : 0) + w;
+    }
+    if (cur.length > 0) out.push(cur);
+    return out;
+  };
+
   const boxes = new Map<string, Box>();
   let rank = 0;
-  layers.forEach((L, li) => {
-    let c = MARGIN + Math.floor((innerCross - layerCross[li]) / 2);
-    for (const id of L) {
-      const size = sizes.get(id)!;
-      const node = byId.get(id)!;
-      const cr = crossOf(id);
-      const rr = rankOf(id);
-      const p = toXY({ r: rank, c }, rankVertical);
-      boxes.set(id, {
-        node,
-        lines: size.lines,
-        rect: { x: p.x, y: p.y, w: size.w, h: size.h },
-        rank0: rank,
-        rank1: rank + rr - 1,
-        cross0: c,
-        cross1: c + cr,
-        crossMid: c + Math.floor(cr / 2),
-      });
-      c += cr + gap;
+  let extraRuns = 0;
+  for (const L of layers) {
+    const runs = runsOf(L);
+    extraRuns += runs.length - 1;
+    for (const run of runs) {
+      const runCross = run.reduce((s, id) => s + crossOf(id), 0) + gap * (run.length - 1);
+      let c = MARGIN + Math.floor((innerCross - runCross) / 2);
+      let runRank = 0;
+      for (const id of run) {
+        const size = sizes.get(id)!;
+        const node = byId.get(id)!;
+        const cr = crossOf(id);
+        const rr = rankOf(id);
+        const p = toXY({ r: rank, c }, rankVertical);
+        boxes.set(id, {
+          node,
+          lines: size.lines,
+          rect: { x: p.x, y: p.y, w: size.w, h: size.h },
+          rank0: rank,
+          rank1: rank + rr - 1,
+          cross0: c,
+          cross1: c + cr,
+          crossMid: c + Math.floor(cr / 2),
+        });
+        c += cr + gap;
+        runRank = Math.max(runRank, rr);
+      }
+      rank += runRank + band;
     }
-    rank += L.reduce((max, id) => Math.max(max, rankOf(id)), 0) + band;
-  });
+  }
 
   const totalRank = rank - band;
   const width = rankVertical ? totalCross : totalRank;
@@ -840,6 +883,7 @@ function layeredLayout(g: FlowGraph, opts: LayoutOpts): Raster | null {
   for (const b of boxes.values()) cv.box(b.rect, b.lines, b.node.shape, b.node.id);
 
   const notes: string[] = [];
+  if (extraRuns > 0) notes.push(`${extraRuns} wide layer row(s) wrapped to fit ${opts.width} cells`);
   const dropped = { labels: 0 };
   const lanes = new Map<string, { cells: LaneCell[]; pipe?: boolean }>();
   // P2.3 lane geometry (occupancy tracked only while a node is focused —
@@ -1240,7 +1284,9 @@ const CACHE_MAX = 24;
  * The band tightens 3 → 2 → 1 before the cap narrows: for TD graphs it is
  * height, not width, that overflows the budget, and a 1-row band still
  * routes every edge (straight drops and shared horizontal runs) — it just
- * cannot jog around boxes.
+ * cannot jog around boxes. A FINAL pass wraps over-wide layers into stacked
+ * runs: a fan-out with 15 siblings has no classic band that fits a 50-cell
+ * column, and drawing it wrapped beats degrading the whole graph to a box.
  */
 function layeredFits(graph: FlowGraph, width: number, maxRows: number): Raster | null {
   for (const cap of LAYERED_CAPS) {
@@ -1250,6 +1296,12 @@ function layeredFits(graph: FlowGraph, width: number, maxRows: number): Raster |
       // gaps). One row between siblings still leaves every edge lane its own
       // middle row — try the compact cross-gap before giving up.
       if (!raster) raster = layeredLayout(graph, { width, maxRows, cap, band, gap: 1 });
+      if (raster) return raster;
+    }
+  }
+  for (const cap of LAYERED_CAPS) {
+    for (const band of [2, 1]) {
+      const raster = layeredLayout(graph, { width, maxRows, cap, band, gap: 1, wrap: true });
       if (raster) return raster;
     }
   }
@@ -1270,6 +1322,21 @@ export function renderFlowchart(lines: string[], width: number, maxRows = 40): R
     const graph = parseFlowchart(lines);
     if (graph) {
       result = layeredFits(graph, width, maxRows);
+      // `flowchart LR` flows left→right — a long chain simply cannot fit a
+      // terminal column. Before degrading to a strip that drops side edges,
+      // redraw the SAME topology top-down (the transcript is vertical anyway)
+      // and say so in a note. RL mirrors it as bottom-up.
+      if (!result && (graph.direction === "LR" || graph.direction === "RL")) {
+        result = layeredFits(
+          {
+            ...graph,
+            direction: graph.direction === "LR" ? "TD" : "BT",
+            notes: [`flowchart ${graph.direction} is wider than the terminal — redrawn ${graph.direction === "LR" ? "top-down" : "bottom-up"}`, ...graph.notes],
+          },
+          width,
+          maxRows,
+        );
+      }
       if (!result) {
         for (const cap of STRIP_CAPS) {
           result = stripLayout(graph, { width, maxRows, cap });

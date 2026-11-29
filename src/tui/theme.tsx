@@ -85,10 +85,10 @@ export interface Theme {
 // NO_COLOR / dumb-terminal / plain-TTY fallback whose point is inheriting the
 // terminal's own colors, so self-containment does not apply.
 const MISSION: Theme = {
-  brand: "#d183e8", accent: "#4dd6e6", success: "#6ee07f", error: "#ff8a80", warn: "#ffd35c",
-  user: "#7cb6ff", dim: "#b3abc4", border: "#77708c",
-  mermaid: "#d183e8", thinking: "#b3abc4", code: "#6ee07f", table: "#4dd6e6",
-  text: "#e6e2f0",
+  brand: "#dd9df2", accent: "#4dd6e6", success: "#6ee07f", error: "#ff8a80", warn: "#ffd35c",
+  user: "#7cb6ff", dim: "#c8c2d8", border: "#8f88a3",
+  mermaid: "#dd9df2", thinking: "#c8c2d8", code: "#6ee07f", table: "#4dd6e6",
+  text: "#efeafd",
   background: "#151020",
 };
 

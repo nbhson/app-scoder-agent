@@ -190,6 +190,81 @@ const STAR_LR = `flowchart LR
   A --> H[Consent]
   A --> I[IOD]`;
 
+// Two real diagrams from the user session 20261129-170829 (v1.11.4 bug
+// report "mermaid không vẽ / vẽ ngang"). Verbatim except trailing whitespace.
+const TIMELINE_TD = `flowchart TD
+    A["🅰️ Angular Timeline"] --> B["v15–v16"]
+    A --> C["v17"]
+    A --> D["v19"]
+    A --> E["v21 — Latest"]
+    A --> F["v22 — Preview"]
+
+    B --> B1["Standalone Components<br/>Không cần NgModule"]
+    B --> B2["Non-destructive<br/>Full Hydration (Preview)"]
+
+    C --> C1["Control Flow Syntax<br/>@if, @for, @switch"]
+    C --> C2["Deferred Views<br/>@defer block"]
+    C --> C3["Hydration GA<br/>LCP cải thiện 45%"]
+
+    D --> D1["Signal Inputs<br/>Reactive component props"]
+    D --> D2["New Router<br/>(Experimental)"]
+    D --> D3["Zoneless Ready<br/>Không bắt buộc Zone.js"]
+
+    E --> E1["Zoneless mặc định"]
+    E --> E2["Signal Forms<br/>(Experimental)"]
+    E --> E3["Vitest thay Karma"]
+    E --> E4["Xóa API deprecated v19"]
+
+    F --> F1["Hydration nâng cao"]
+    F --> F2["AI-assisted Dev<br/>MCP Server"]
+    F --> F3["Performance tối ưu"]
+
+    style A fill:#e3342f,color:#fff
+    style B fill:#f0f0f0
+    style C fill:#f0f0f0
+    style D fill:#f0f0f0
+    style E fill:#ff6b6b,color:#fff
+    style F fill:#dfe6e9`;
+
+const TIMELINE_LR = `flowchart LR
+    subgraph FOUNDATION["🏗️ Foundation (v15–v16)"]
+        F1["Standalone Components<br/>No NgModule needed"]
+        F2["Full Hydration<br/>(Dev Preview)"]
+    end
+
+    subgraph EXPRESSION["✨ Developer Experience (v17)"]
+        E1["@if / @for / @switch<br/>Native control flow"]
+        E2["@defer block<br/>Lazy load content"]
+        E3["Hydration GA<br/>45% better LCP"]
+    end
+
+    subgraph REACTIVE["⚡ Reactive Era (v19)"]
+        R1["Signal Inputs<br/>Reactive props"]
+        R2["New Router<br/>(Experimental)"]
+        R3["Zoneless Ready<br/>Zone.js optional"]
+    end
+
+    subgraph CURRENT["🔥 Current — v21"]
+        C1["Zoneless DEFAULT"]
+        C2["Signal Forms<br/>(Experimental)"]
+        C3["Vitest replaces Karma"]
+        C4["Removed deprecated APIs"]
+    end
+
+    subgraph FUTURE["🔮 Future — v22"]
+        U1["Advanced Hydration"]
+        U2["AI-assisted Dev<br/>MCP Server"]
+        U3["Build Performance"]
+    end
+
+    FOUNDATION --> EXPRESSION --> REACTIVE --> CURRENT --> FUTURE
+
+    style FOUNDATION fill:#dfe6e9
+    style EXPRESSION fill:#74b9ff,color:#fff
+    style REACTIVE fill:#a29bfe,color:#fff
+    style CURRENT fill:#e3342f,color:#fff
+    style FUTURE fill:#fdcb6e`;
+
 // Code-ish labels (21-char single words) exceeded the widest layered cap (22 →
 // inner 18), so layered rejected the WHOLE graph on wordsFit and the strip
 // fallback silently dropped every side edge of the branch/merge.
@@ -225,13 +300,59 @@ describe("renderFlowchart", () => {
     assert.ok(r.notes.some((n) => n.includes("cycle")), "D → A must be reported, not drawn");
     assertFits(r, 80, 40);
   });
-  it("switches a long chain to strip layout in narrow panes", () => {
+  it("redraws a long LR chain top-down in narrow panes (strip last resort)", () => {
+    // Regression (user report, v1.11.4): every diagram the model emitted as
+    // `flowchart LR` drew sideways — either an LR raster too wide for the
+    // pane or a chain strip that drops side edges. An LR graph that cannot
+    // fit horizontally is now TRANSPOSED (same topology, TD) before strip;
+    // the note says so. Strip remains the fallback for what TD cannot fit.
     const r = renderFlowchart(flow(CHAIN), 40, 40);
     assert.ok(r);
-    assert.equal(r.mode, "strip");
+    assert.equal(r.mode, "layered");
     assert.equal(r.nodes, 10);
-    assert.ok(r.edges >= 8, "chain layout kept its edges");
+    assert.ok(r.edges >= 9, `transposed chain lost edges (${r.edges}/9)`);
+    assert.ok(r.notes.some((n) => n.includes("redrawn top-down")), "transpose must be announced");
     assertFits(r, 40, 40);
+  });
+  it("prefers strip over transposing when the TD redraw would not fit", () => {
+    // 16-node LR chain: TD needs ~16 ranks × (3 rows + band) > MAX_GRAPH_ROWS
+    // at width 40; the wrapped strip is the only honest drawing left.
+    const long = flow("flowchart LR\n  " +
+      Array.from({ length: 16 }, (_, i) => `N${i}[step ${i}]`).join(" --> "));
+    const r = renderFlowchart(long, 40, 40);
+    assert.ok(r, "expected a drawing, got fallback");
+    assert.equal(r.mode, "strip");
+    assertFits(r, 40, 40);
+  });
+  it("draws the real 21-node Angular-timeline fan-out (user session 20261129)", () => {
+    // Session complaint "vẽ không ra chart": one root, five version branches,
+    // ~15 siblings in the widest layer — wider than any chat column. layered
+    // refused every cap/band, strip refused the fan-out, the user got summary
+    // boxes for BOTH redraws of the same map.
+    const g = parseFlowchart(flow(TIMELINE_TD));
+    for (const w of [50, 60, 80, 100, 120]) {
+      const r = renderFlowchart(flow(TIMELINE_TD), w, 40);
+      assert.ok(r, `width ${w}: expected a drawn chart, got the summary box`);
+      assert.equal(r.mode, "layered");
+      assert.equal(r.nodes, g.nodes.length, `width ${w}: dropped nodes`);
+      assert.equal(r.edges, g.edges.length, `width ${w}: dropped edges`);
+      assertFits(r, w, 40);
+    }
+  });
+  it("transposes the real `flowchart LR` subgraph map to a vertical chart", () => {
+    // Same session, second redraw ("vẽ lại"): flowchart LR + subgraphs drew a
+    // sideways chain strip that lost its side edges. LR now re-lays out TD.
+    const g = parseFlowchart(flow(TIMELINE_LR));
+    for (const w of [50, 60, 100]) {
+      const r = renderFlowchart(flow(TIMELINE_LR), w, 40);
+      assert.ok(r, `width ${w}: expected a drawn chart, got the summary box`);
+      assert.equal(r.mode, "layered");
+      assert.equal(r.direction, "TD", "LR must be redrawn top-down");
+      assert.ok(r.notes.some((n) => n.includes("redrawn top-down")));
+      assert.ok(r.nodes >= g.nodes.length - 1, `only ${r.nodes}/${g.nodes.length} nodes placed`);
+      assert.ok(r.edges >= g.edges.length - 1, `only ${r.edges}/${g.edges.length} edges drawn`);
+      assertFits(r, w, 40);
+    }
   });
   it("tightens the routing band instead of losing a tall branching graph's shape", () => {
     // Regression: the finished event-loop diagram (49 rows at BAND 3) fell

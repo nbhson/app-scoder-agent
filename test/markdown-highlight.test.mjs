@@ -66,10 +66,21 @@ describe("highlight — color differential per language", () => {
 
   it("plain text never rides the terminal default fg (T-09d)", async () => {
     const out = await colors("Đoạn văn thường và bảng:\n\n| a | b |\n|---|---|\n| x | y |");
-    // mission theme.text = #e6e2f0 → 38;2;230;226;240 (level≥2) hoặc degrade 16.
-    assert.match(out, /\x1b\[(?:38;2;230;226;240|37|97)m/, "paragraph must carry theme.text");
+    // mission theme.text = #efeafd → 38;2;239;234;253 (level≥2) hoặc degrade 16.
+    assert.match(out, /\x1b\[(?:38;2;239;234;253|37|97)m/, "paragraph must carry theme.text");
     const row = out.split("\n").find((l) => l.includes("y"));
-    assert.match(row, /38;2;230;226;240|37|97/, "table body cell must carry theme.text");
+    assert.match(row, /38;2;239;234;253|37|97/, "table body cell must carry theme.text");
+  });
+
+  it("mermaid node labels carry theme.text explicitly (no ghost text)", async () => {
+    // Bug report v1.11.4: chart labels were bold-only (no SGR fg) — on
+    // terminals ignoring OSC 10 they rendered in the terminal default over
+    // the painted background: the chart itself looked broken on mission.
+    const out = await colors("```mermaid\nflowchart TD\n  A[Plan] --> B[Design]\n```");
+    const labelLine = out.split("\n").find((l) => l.includes("Design"));
+    assert.ok(labelLine, "chart label must be rendered");
+    // mission theme.text = #efeafd → 38;2;239;234;253 (level≥2) hoặc degrade 16.
+    assert.match(labelLine, /38;2;239;234;253|37|97/, "label must carry theme.text");
   });
 
   it("hash-comment langs still color line comments dim", async () => {

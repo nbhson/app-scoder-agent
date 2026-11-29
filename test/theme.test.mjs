@@ -40,7 +40,7 @@ afterEach(() => {
 describe("getTheme (T-09)", () => {
   it("no theme.json → mission default", () => {
     // T-09d: self-contained palettes → truecolor hex, không còn tên ANSI.
-    assert.equal(getTheme(workdir).brand, "#d183e8");
+    assert.equal(getTheme(workdir).brand, "#dd9df2");
   });
   it("name: paper → paper palette", () => {
     mkdirSync(join(workdir, ".scoder"), { recursive: true });
@@ -56,7 +56,7 @@ describe("getTheme (T-09)", () => {
   it("malformed json → default", () => {
     mkdirSync(join(workdir, ".scoder"), { recursive: true });
     writeFileSync(join(workdir, ".scoder", "theme.json"), "{oops");
-    assert.equal(getTheme(workdir).brand, "#d183e8");
+    assert.equal(getTheme(workdir).brand, "#dd9df2");
   });
 });
 
@@ -89,7 +89,7 @@ describe("T8 — theme pack + terminal caps", () => {
     assert.equal(defaultThemeName({ TERM: "xterm", COLOR_COUNT: "8" }), "mono");
   });
   it("getTheme không theme.json theo caps default", () => {
-    assert.equal(getTheme(workdir).brand, "#d183e8"); // TERM thật trong test env ≠ dumb
+    assert.equal(getTheme(workdir).brand, "#dd9df2"); // TERM thật trong test env ≠ dumb
   });
 });
 
