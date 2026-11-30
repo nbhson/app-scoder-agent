@@ -135,14 +135,98 @@ function spawnCapture(
   });
 }
 
-/** v2: whitespace-insensitive regex for edit_file fuzzy fallback. */
-export function wsInsensitiveRegex(s: string): RegExp {
-  let rx = "";
-  for (const ch of s) {
-    if (/\s/.test(ch)) rx += "\\s+";
-    else rx += ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** v2: whitespace-insensitive matching for edit_file fuzzy fallback.
+ *
+ * P-perf-hang: this used to compile old_string into a regex of `\s+` runs
+ * between every char ("\\s+" per whitespace char). Python/JS indentation
+ * produces runs of 100+ whitespace chars; on failure V8 explored 2^(run
+ * length) whitespace splits per start position and froze the event loop
+ * indefinitely (sample() of a live TUI: 5083/5083 main-thread samples inside
+ * irregexp RegExp::Exec). The scanner below accepts the SAME language —
+ * N consecutive whitespace chars in old_string = `\s+` × N ≡ a run of ≥N ws,
+ * literals exact — as a memoized DFS over (token, position) states: distinct
+ * states are polynomial, and longest-gap-first iteration reproduces the
+ * greedy regex backtracking order, so the matched span is byte-identical.
+ */
+interface FuzzyToken {
+  lit?: string;
+  gapMin?: number;
+}
+
+function buildFuzzyTokens(oldString: string): FuzzyToken[] {
+  const toks: FuzzyToken[] = [];
+  let i = 0;
+  while (i < oldString.length) {
+    if (/\s/.test(oldString[i])) {
+      const start = i;
+      while (i < oldString.length && /\s/.test(oldString[i])) i++;
+      toks.push({ gapMin: i - start }); // `\s+\s+…` (N×) ≡ at least N ws chars
+    } else {
+      const start = i;
+      while (i < oldString.length && !/\s/.test(oldString[i])) i++;
+      toks.push({ lit: oldString.slice(start, i) });
+    }
   }
-  return new RegExp(rx);
+  return toks;
+}
+
+const isWsAt = (s: string, i: number): boolean => i < s.length && /\s/.test(s[i]);
+
+/** End of the maximal whitespace run starting at i, or i when i is not ws. */
+function wsRunEnd(s: string, i: number): number {
+  let j = i;
+  while (isWsAt(s, j)) j++;
+  return j;
+}
+
+/**
+ * Does the pattern match content from position `start`? Writes the end of the
+ * greedy (longest-gap-first, exactly like irregexp backtracking) parse.
+ * `memo` must be fresh per call: settled-false states are terminal in the DFS.
+ */
+function fuzzyMatchAt(
+  content: string,
+  toks: FuzzyToken[],
+  start: number,
+  outEnd: { v: number },
+  memo: Set<number>,
+): boolean {
+  const n = content.length;
+  const walk = (k: number, pos: number): number | null => {
+    if (k === toks.length) return pos;
+    const key = pos * 1e9 + k; // (k,pos) state id — an toàn trong phạm vi integer chính xác của double
+    if (memo.has(key)) return null;
+    memo.add(key);
+    const t = toks[k];
+    if (t.gapMin !== undefined) {
+      const run = wsRunEnd(content, pos) - pos;
+      if (run < t.gapMin) return null;
+      for (let L = run; L >= t.gapMin; L--) {
+        const r = walk(k + 1, pos + L);
+        if (r !== null) return r;
+      }
+      return null;
+    }
+    const lit = t.lit!;
+    if (pos + lit.length > n || !content.startsWith(lit, pos)) return null;
+    return walk(k + 1, pos + lit.length);
+  };
+  const r = walk(0, start);
+  if (r === null) return false;
+  outEnd.v = r;
+  return true;
+}
+
+/** Whitespace-tolerant search: first match at/after `from` (end in `outEnd`), or -1. */
+function fuzzyFind(content: string, toks: FuzzyToken[], from: number, outEnd: { v: number }): number {
+  const n = content.length;
+  const first = toks[0];
+  for (let i = from; i <= n; i++) {
+    // cheap prefilter (the regex engine does the same): first token must fit at i
+    if (first.lit !== undefined ? !content.startsWith(first.lit, i) : wsRunEnd(content, i) - i < first.gapMin!) continue;
+    if (fuzzyMatchAt(content, toks, i, outEnd, new Set())) return i;
+  }
+  return -1;
 }
 
 type EditOutcome =
@@ -177,17 +261,20 @@ export function applyOneEdit(
     }
     return { ok: true, content: content.slice(0, first) + newString + content.slice(first + oldString.length), fuzzy: false };
   }
-  const rx = new RegExp(wsInsensitiveRegex(oldString).source, "g");
+  const toks = buildFuzzyTokens(oldString);
   let count = 0;
   let matchIndex = -1;
   let matchLength = 0;
-  for (let m: RegExpExecArray | null; (m = rx.exec(content)) !== null; ) {
+  const end = { v: 0 };
+  for (let idx = 0; ; ) {
+    const at = fuzzyFind(content, toks, idx, end);
+    if (at === -1) break;
     count++;
     if (count === 1) {
-      matchIndex = m.index;
-      matchLength = m[0].length;
-    }
-    if (m.index === rx.lastIndex) rx.lastIndex++; // defensive: never spin on a zero-width match
+      matchIndex = at;
+      matchLength = end.v - at;
+    } else break; // only 1 vs 2+ matters — stop scanning (old code spread every match)
+    idx = end.v > at ? end.v : at + 1;
   }
   if (count === 0) {
     return { ok: false, error: `old_string not found in ${path}. Read the file again and retry with exact text.` };

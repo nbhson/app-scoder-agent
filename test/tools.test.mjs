@@ -8,6 +8,7 @@ import { mkdirSync, rmSync, writeFileSync, symlinkSync, readFileSync } from "nod
 import { join } from "node:path";
 import {getTool} from "../dist/tools/registry.js";
 import {toolRunCommand} from "../dist/tools/run-command.js";
+import {applyOneEdit} from "../dist/tools/file-edit-common.js";
 
 const TMP = join("/tmp", `scoder-tools-test-${process.pid}`);
 const workdir = join(TMP, "workdir");
@@ -150,6 +151,45 @@ describe("write_file / edit_file", () => {
     });
     assert.equal(r.ok, false);
     assert.match(r.output, /tolerant matches|disambiguate/);
+  });
+});
+
+describe("fuzzy edit — P-perf-hang (irregexp backtracking freeze)", () => {
+  // Hiện trường (session 20261130-232528-60ef, model local): old_string lệch khớp
+  // ở giữa file → regex `\s+`-per-char cũ explore 2^(ws-run) cách split, TUI treo
+  // vô hạn (sample(): 100% main-thread trong RegExp::Exec). Scanner mới: <50ms.
+  it("dense-whitespace old_string that fails mid-pattern returns fast (no hang)", () => {
+    const indented = Array.from({ length: 40 }, (_, i) => " ".repeat(12) + `step_${i} = calc(${i})`).join("\n");
+    const oldString = indented;
+    const mutated = indented.slice(0, indented.length >> 1) + "XXXX_CHANGED_XXXX" + indented.slice((indented.length >> 1) + 18);
+    const content = "noise\n".repeat(200) + mutated + "\nfooter\n";
+    assert.equal(content.indexOf(oldString), -1, "must force the fuzzy path");
+    const t = performance.now();
+    const r = applyOneEdit(content, "x.py", oldString, "X");
+    const ms = performance.now() - t;
+    assert.equal(r.ok, false);
+    assert.match(r.error, /not found/);
+    assert.ok(ms < 2000, `fuzzy scan took ${ms.toFixed(0)}ms — backtracking regression?`);
+  });
+
+  it("600-char whitespace runs on both sides complete instantly", () => {
+    const oldString = "def f(" + " ".repeat(300) + "):\n    " + "x".repeat(50) + " " + " ".repeat(300) + "pass";
+    const content = "def f(" + "\t".repeat(600) + "):\n    " + "x".repeat(50) + "\n".repeat(600) + "pass";
+    const t = performance.now();
+    const r = applyOneEdit(content, "e.py", oldString, "Y");
+    assert.ok(r.ok && r.fuzzy, `expected fuzzy success, got ${JSON.stringify(r).slice(0, 120)}`);
+    assert.ok(performance.now() - t < 2000);
+  });
+
+  it("semantics kept: N ws chars in old_string need a ≥N run; greedy span like the old regex", () => {
+    // "a  b" (2 ws) không khớp "a b" (1 ws) — như `\s+\s+` cũ
+    const miss = applyOneEdit("x a b y", "f.txt", "a  b", "Z");
+    assert.equal(miss.ok, false);
+    assert.match(miss.error, /not found/);
+    // khớp tham lam: span = "a" + cả run ws greedy + "b" → "a \t\n  b" ≡ "Z"
+    const hit = applyOneEdit("head a \t\n  b tail", "f.txt", "a b", "Z");
+    assert.ok(hit.ok && hit.fuzzy);
+    assert.equal(hit.content, "head Z tail");
   });
 });
 
