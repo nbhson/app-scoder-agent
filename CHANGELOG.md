@@ -3,6 +3,40 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.12.0] — 2026-11-30
+
+### Added
+
+- **Context-overflow recovery: the agent learns the engine's REAL window
+  instead of dying on an oversized prompt** — local engines behind an
+  OpenAI-compatible gateway (llama.cpp/Metal, NexGate) refuse prompts larger
+  than the actual context window with an error payload inside an HTTP 200
+  ("Insufficient Memory", zero usage), and the old client reported the
+  useless "LLM API returned no message in response". `LlmError` now carries
+  `providerFault` / `contextOverflow` flags; on refusal the run loop learns
+  the window as 75% of the rejected prompt size (floor 8 000 tokens, never
+  raised by a stray 5xx), trims history and retries — up to 2 attempts per
+  step, with a `context.overflow` event and log entry.
+
+### Fixed
+
+- **Provider error payloads in HTTP 200 responses surface the provider's own
+  message** (non-streaming and mid-SSE), instead of being mis-reported as an
+  empty response; empty-`choices` errors now include the URL, choice count
+  and a redacted body snippet so a provider bug is distinguishable from an
+  overflow.
+- **Provider-reported failures are no longer retried non-streaming** — the
+  stream→non-stream fallback re-sent the SAME oversized prompt and failed
+  identically after paying the whole prefill a second time; it now throws
+  immediately. A "stream" that answers `application/json` yields one clear
+  error instead of the silent empty-stream cascade.
+
+### Tests
+
+- `test/context-overflow.test.mjs` + overflow/provider-fault cases in
+  `test/llm.test.mjs` (window learning, retry/trim behaviour, 200-with-error
+  payloads on both transports).
+
 ## [1.11.5] — 2026-11-29
 
 ### Fixed
