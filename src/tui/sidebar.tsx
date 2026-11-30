@@ -15,7 +15,7 @@
  * còn lại.
  */
 import { usePulse } from "./hooks/use-pulse.js";
-import React from "react";
+import React, { useRef } from "react";
 import { Box, Text } from "ink";
 import type { AgentConfig } from "../config/config.js";
 import { contextWindowFor } from "../llm/model-catalog.js";
@@ -34,6 +34,7 @@ import {
   type LogFilter,
   type LogView,
 } from "./log.js";
+import { newContentPill } from "./scrollbar.js";
 import { clipCells } from "./text-width.js";
 import { fit, readableOn, theme } from "./theme.js";
 import { charset } from "./charset.js";
@@ -682,6 +683,16 @@ function LogTab({ state, view, rows }: { state: TuiState; view: LogView; rows: n
   const avail = Math.max(1, rows - 2 - detailRows);
   const win = logWindow(filtered, avail, view.offset);
 
+  // A5-style pill (mirrors the chat transcript): while scrolled up, count the
+  // entries that landed since the view left the tail. At the tail (offset ≤ 0)
+  // everything is already on screen → no nag; logWindow keeps following there.
+  // The baseline is captured the moment offset first goes > 0 and cleared on
+  // return, so the number is "new below you", not total history.
+  const baseRowsRef = useRef<number | null>(null);
+  if (view.offset <= 0) baseRowsRef.current = null;
+  else if (baseRowsRef.current == null) baseRowsRef.current = filtered.length;
+  const newBelow = newContentPill(baseRowsRef.current ?? filtered.length, filtered.length, view.offset);
+
   const lines: React.ReactNode[] = [];
   win.rows.forEach((e) => {
     const selected = e.id === view.selId;
@@ -701,6 +712,9 @@ function LogTab({ state, view, rows }: { state: TuiState; view: LogView; rows: n
         <Text color={theme.dim}>{`${charset.h} `}</Text>
         <Text bold>{`LOG${view.filter !== "ALL" ? ` · ${view.filter}` : ""}`}</Text>
         <Text color={theme.dim}>{` ${win.maxOffset > 0 ? `${Math.min(filtered.length, win.first + 1)}–${win.first + win.rows.length}/${filtered.length}` : `${filtered.length}`}`}</Text>
+        {win.maxOffset > 0 && (
+          <Text color={newBelow > 0 ? theme.accent : theme.dim}>{` ${newBelow > 0 ? `↓ ${newBelow} new · G tail` : "· G tail"}`}</Text>
+        )}
       </Text>
       {lines.length === 0 && <Text color={theme.dim}>  nothing yet — events land here as they happen</Text>}
       {lines}

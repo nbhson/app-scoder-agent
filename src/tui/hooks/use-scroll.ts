@@ -13,6 +13,9 @@ export function useScrollMetrics(
   mouseEnabled = true,
   /** Full-screen viewer open: wheel belongs to the overlay, not the transcript. */
   wheelOverrideRef?: { current: ((dir: "up" | "down") => void) | null },
+  /** HARNESS LOG tab active: wheel scrolls the log window, not the transcript.
+   * Consulted only when no pager overlay owns the wheel. */
+  logWheelRef?: { current: ((dir: "up" | "down") => void) | null },
 ) {
   const viewportRef = useRef<DOMElement | null>(null);
   const contentRef = useRef<DOMElement | null>(null);
@@ -43,6 +46,7 @@ export function useScrollMetrics(
       const dir = parseWheel(String(chunk));
       if (!dir) return;
       if (wheelOverrideRef?.current) wheelOverrideRef.current(dir);
+      else if (logWheelRef?.current) logWheelRef.current(dir);
       else wheelScroll(dir);
     };
     stdin.on("data", onData);
@@ -51,6 +55,6 @@ export function useScrollMetrics(
       process.stdout.write(MOUSE_DISABLE);
       setRawMode(false);
     };
-  }, [stdin, setRawMode, isRawModeSupported, wheelScroll, mouseEnabled, wheelOverrideRef]);
+  }, [stdin, setRawMode, isRawModeSupported, wheelScroll, mouseEnabled, wheelOverrideRef, logWheelRef]);
   return { viewportRef, viewport, contentRef, content, viewportRowsRef };
 }

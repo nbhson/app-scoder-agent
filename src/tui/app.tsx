@@ -129,6 +129,10 @@ export function TuiApp({ config, initialTask, initialImages }: TuiAppProps): Rea
   // override) so scrolling the transcript never fights the pager.
   const [pagerAt, setPagerAt] = useState<number | null>(null);
   const pagerWheelRef = useRef<((dir: "up" | "down") => void) | null>(null);
+  // P8: while the HARNESS LOG tab is shown, the wheel scrolls the log window
+  // (logHandlers.scroll) instead of the transcript. Owned per-render below; the
+  // pager overlay still wins (checked first in useScrollMetrics).
+  const logWheelRef = useRef<((dir: "up" | "down") => void) | null>(null);
   // P8: sidebar tab + harness-log view (UI prefs — deliberately NOT in
   // TuiState, which is the transcript/reducer model).
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("overview");
@@ -204,7 +208,7 @@ export function TuiApp({ config, initialTask, initialImages }: TuiAppProps): Rea
   // Scroll offset khi đọc lại dùng rows ước lượng; khi BÁM ĐÁY dùng chiều
   // cao THẬT của cửa sổ đã mount (đo rẻ vì cửa sổ ~viewport+overscan) —
   // estimate sai lệch bao nhiêu thì dòng cuối vẫn luôn thấy.
-  const { viewportRef, viewport, contentRef, content, viewportRowsRef } = useScrollMetrics(setScrollOffset, !selectMode, pagerWheelRef);
+  const { viewportRef, viewport, contentRef, content, viewportRowsRef } = useScrollMetrics(setScrollOffset, !selectMode, pagerWheelRef, logWheelRef);
   const viewportRows = viewport.clientHeight || 24;
   const win = useMemo(() => {
     const total = estimateTotalRows(state.items);
@@ -459,6 +463,12 @@ export function TuiApp({ config, initialTask, initialImages }: TuiAppProps): Rea
       return "handled" as const;
     },
   }), [stateRef, openLogEntry, copyLogEntry, openLogPager]);
+  // P8: route the wheel to the log window while the LOG tab is front (PgUp/PgDn
+  // semantics, 3 rows/step like the transcript). Cleared otherwise so the wheel
+  // returns to the chat. Assigned during render (idempotent), like logViewRef.
+  logWheelRef.current = sidebarTab === "log"
+    ? (dir: "up" | "down") => logHandlers.scroll(dir === "up" ? 3 : -3)
+    : null;
 
   useTuiKeybinds({
     scrollOffset, permPromptRef, setPermPrompt, agentRef, runningRef, sessionPickerOpen,
@@ -520,6 +530,17 @@ export function TuiApp({ config, initialTask, initialImages }: TuiAppProps): Rea
   useEffect(() => {
     if (prevStatusRef.current === "running" && state.status !== "running") setScrollOffset(0);
     prevStatusRef.current = state.status;
+  }, [state.status]);
+
+  // P8: when a new run STARTS, snap the HARNESS LOG back to the tail so the
+  // fresh stream is visible — a panel scrolled up in a previous run would
+  // otherwise stay pinned and never auto-scroll to the new entries. No-op when
+  // already at the tail (offset 0 keeps following via logWindow).
+  const logPrevStatusRef = useRef(state.status);
+  useEffect(() => {
+    const started = logPrevStatusRef.current !== "running" && state.status === "running";
+    logPrevStatusRef.current = state.status;
+    if (started) setLogView((v) => (v.offset === 0 ? v : { ...v, offset: 0, selId: null }));
   }, [state.status]);
 
   // P1-8: viewport mount CỬA SỔ item quanh scrollTop (transcriptWindow), không
