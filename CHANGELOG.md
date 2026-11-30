@@ -3,6 +3,25 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.12.2] — 2026-12-01
+
+### Fixed
+
+- **TUI froze indefinitely during `edit_file`/`apply_patch` on local models** —
+  the whitespace-tolerant fuzzy fallback compiled `old_string` into a regex of
+  one `\s+` per whitespace char. Python/JS indentation packs runs of 100–600
+  consecutive whitespace chars; when the match failed mid-pattern, V8 explored
+  2^(run length) whitespace splits per start position and spun the main thread
+  inside `RegExp::Exec` — with the agent running in-process, painting and
+  streaming stop dead (live `sample()` of the frozen TUI: 5083/5083
+  main-thread samples in irregexp; the exact session payload still hangs after
+  minutes). `applyOneEdit` now uses a deterministic memoized DFS over
+  (token, position) states that accepts the SAME language (`\s+`×N ≡ a run of
+  ≥N ws, greedy backtracking order byte-identical to the old regex) in
+  polynomial time: the hanging payload resolves in <2ms. Verified by a
+  4000-case differential fuzz against the old regex (0 mismatches) and three
+  new regression tests in `test/tools.test.mjs`.
+
 ## [1.12.1] — 2026-11-30
 
 ### Fixed
