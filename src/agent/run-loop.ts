@@ -4,7 +4,7 @@ import { trimHistory, summariseOutput, historyPressure, MAX_HISTORY_TOKENS, hist
 import { CHAT_DONE_MARKER, announcesIntention } from "./guardrails.js";
 import { parseDiagnostics, formatDiagnostics, classifyError } from "../workspace/diagnostics.js";
 import { shouldCompact, estimateTokens, extractSummaryInput, COMPACTION_INSTRUCTION, applyCompaction, type CompactionConfig } from "../context/compaction.js";
-import { redactSecrets, buildUserContent, contentToText, type ChatMessage, type ChatResult, type ToolSpec } from "../llm/llm.js";
+import { redactSecrets, buildUserContent, contentToText, isContextOverflowError, type ChatMessage, type ChatResult, type ToolSpec } from "../llm/llm.js";
 import { parseToolArgsCached } from "../llm/tool-args.js";
 import type { ProviderRuntimeContract } from "../llm/provider-registry.js";
 import type { PermissionChecker } from "../security/permissions.js";
@@ -19,6 +19,24 @@ import type { AgentEvent, AgentRunResult, UsageTotals } from "./types.js";
 
 /** P0-1: số bước tối thiểu giữa hai lần trim cơ học trong một run. */
 export const TRIM_COOLDOWN_STEPS = 3;
+
+/** Số lần tối đa thu nhỏ window + trim rồi thử lại khi engine từ chối prompt quá lớn. */
+export const MAX_CONTEXT_OVERFLOW_RETRIES = 2;
+/** Window học được sau một lần overflow = 75% lượng token vừa bị từ chối. */
+export const OVERFLOW_WINDOW_FACTOR = 0.75;
+/** Sàn window học được — dưới mức này history không còn chỗ thở (MIN_HISTORY_TOKENS lo phần còn lại). */
+export const MIN_OVERFLOW_WINDOW = 8_000;
+
+/**
+ * Window thật suy ra từ một prompt bị engine từ chối: 75% số token vừa gửi.
+ * Không bao giờ NÂNG window hiện tại (một lỗi 5xx lẻ không được phép làm window
+ * to ra), và không xuống dưới sàn.
+ */
+export function recoverWindowFromOverflow(attemptedTokens: number, currentWindow: number): number {
+  const learned = Math.floor(attemptedTokens * OVERFLOW_WINDOW_FACTOR);
+  if (attemptedTokens <= MIN_OVERFLOW_WINDOW) return currentWindow > 0 ? currentWindow : learned;
+  return Math.max(MIN_OVERFLOW_WINDOW, Math.min(currentWindow > 0 ? currentWindow : learned, learned));
+}
 
 /** Trần độ dài câu trả lời cứu nguy gắn vào summary. */
 const RESCUE_ANSWER_CAP = 3000;
@@ -74,6 +92,8 @@ export interface RunLoopRuntime {
   fixedPromptSource(): "measured" | "estimate";
   emit(event: AgentEvent): void;
   emitContextEvent(force?: boolean): void;
+  /** Learn the engine's real (smaller) window after a context-overflow failure. */
+  learnContextWindow(tokens: number): void;
   toolExecutor(): ToolExecutor;
   verifyAll(buildCmd: string): Promise<BuildResult>;
   selfReviewGate(): Promise<string | null>;
@@ -110,13 +130,13 @@ export async function runAgentLoop(
     // ~16–20k token, compaction/trim kích hoạt muộn hơn thực tế đúng bằng
     // chừng đó.
     const fixedPromptTokens = (): number => runtime.fixedPromptTokens();
-    const window = compactionCfg?.contextWindow ?? 0;
-    const trimBudget = compactionCfg
+    let window = compactionCfg?.contextWindow ?? 0;
+    let trimBudget = compactionCfg
       ? historyTokenBudget(window, fixedPromptTokens(), runtime.config.maxTokens)
       : MAX_HISTORY_TOKENS;
     // When a run ends early (guardrail finish/build verification) compaction is
     // skipped, so never leave a near-full window for the next turn.
-    const safeTrimBudget = Math.min(trimBudget, MAX_HISTORY_TOKENS);
+    let safeTrimBudget = Math.min(trimBudget, MAX_HISTORY_TOKENS);
     runtime.logger.log({
       type: "context_budget",
       contextWindow: window,
@@ -166,6 +186,29 @@ export async function runAgentLoop(
       });
     };
 
+    const recoverFromContextOverflow = (err: unknown, attempt: number): boolean => {
+      if (!isContextOverflowError(err)) return false;
+      const attemptedTokens = estimateTokens(runtime.messages, fixedPromptTokens());
+      const learned = recoverWindowFromOverflow(attemptedTokens, window);
+      if (attemptedTokens <= MIN_OVERFLOW_WINDOW) return false;
+      const beforeTokens = estimateTokens(runtime.messages, fixedPromptTokens());
+      runtime.learnContextWindow(learned);
+      if (compactionCfg) compactionCfg.contextWindow = learned;
+      window = learned;
+      trimBudget = historyTokenBudget(learned, fixedPromptTokens(), runtime.config.maxTokens);
+      safeTrimBudget = Math.min(trimBudget, MAX_HISTORY_TOKENS);
+      applyTrim(trimBudget, true);
+      const afterTokens = estimateTokens(runtime.messages, fixedPromptTokens());
+      if (afterTokens >= beforeTokens) return false;
+      runtime.reporter.warn(
+        `context window: engine từ chối ${attemptedTokens} token prompt — học lại window = ${learned} token, trim history và thử lại (${attempt}/${MAX_CONTEXT_OVERFLOW_RETRIES})`,
+      );
+      runtime.logger.log({ type: "context_overflow", attemptedTokens, newWindow: learned, attempt, error: (err as Error).message.slice(0, 300) });
+      runtime.events.append({ type: "context.overflow", attemptedTokens, newWindow: learned, attempt });
+      runtime.emitContextEvent(true);
+      return true;
+    };
+
     while (steps < runtime.config.maxSteps && !runtime.aborted) {
       // ── Safe step boundary: deliver steered user input (H-08) ────────────
       const steered = runtime.drainSteerInbox();
@@ -199,22 +242,39 @@ export async function runAgentLoop(
       // Metrics: thời gian phần LLM của bước này (điều chỉnh chất lượng +
       // so sánh provider; hiển thị trong `scoder cost`).
       const stepStart = Date.now();
-      const { message, usage, incomplete } = await runtime.chatWithStream().catch((err: unknown) => {
-        // SIGINT during the LLM call — stop gracefully instead of crashing
-        if (runtime.aborted) {
-          return {
-            message: {
-              role: "assistant" as const,
-              content: null,
-              tool_calls: undefined,
-              stop_reason: undefined,
-            } satisfies ChatResult["message"],
-            usage: undefined,
-            incomplete: undefined,
-          };
+      let chatResult: (ChatResult & { incomplete?: boolean }) | undefined;
+      for (let overflowAttempt = 0; ; overflowAttempt++) {
+        try {
+          chatResult = await runtime.chatWithStream();
+          break;
+        } catch (err) {
+          // SIGINT during the LLM call — stop gracefully instead of crashing
+          if (runtime.aborted) {
+            chatResult = {
+              message: {
+                role: "assistant" as const,
+                content: null,
+                tool_calls: undefined,
+                stop_reason: undefined,
+              } satisfies ChatResult["message"],
+              usage: undefined,
+              incomplete: undefined,
+            };
+            break;
+          }
+          // Engine refused the prompt (context overflow / OOM): learn its real
+          // window, trim history and retry the same step — instead of aborting
+          // the whole run, which is what used to happen.
+          if (
+            overflowAttempt < MAX_CONTEXT_OVERFLOW_RETRIES &&
+            recoverFromContextOverflow(err, overflowAttempt + 1)
+          ) {
+            continue;
+          }
+          throw err;
         }
-        throw err;
-      });
+      }
+      const { message, usage, incomplete } = chatResult as ChatResult & { incomplete?: boolean };
       if (runtime.aborted) break;
       runtime.recordLlmUsage(usage);
       runtime.emitContextEvent();

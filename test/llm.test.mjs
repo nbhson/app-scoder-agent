@@ -5,7 +5,7 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { LlmClient, LlmError, LLM_REQUEST_TIMEOUT_MS } from "../dist/llm/llm.js";
+import { LlmClient, LlmError, LLM_REQUEST_TIMEOUT_MS, isContextOverflowError } from "../dist/llm/llm.js";
 
 const makeClient = (port) =>
   new LlmClient({
@@ -297,6 +297,196 @@ describe("LlmClient error paths", () => {
       }
       assert.ok(!/sk-proj-abcdefgh12345678/.test(msg), "raw key phải bị redact");
       assert.match(msg, /REDACTED/);
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise((res) => server.close(res));
+    }
+  });
+});
+
+// ── Provider errors carried by HTTP 200 ────────────────────────────────────
+// Gateways in front of local engines (llama.cpp/Metal, nexgate, …) answer an
+// oversized prompt with HTTP 200 + {"error":{...}} and zero usage (proxy log:
+// "0 in · 0 out"). Regression: this surfaced as the useless
+// "LLM API returned no message in response".
+
+describe("provider error payloads in HTTP 200", () => {
+  async function withServer(handler, fn) {
+    const server = createServer(handler);
+    await new Promise((res) => server.listen(0, "127.0.0.1", res));
+    try {
+      return await fn(server.address().port);
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise((res) => server.close(res));
+    }
+  }
+
+  const drain = async (client) => {
+    for await (const _ of client.streamChat([{ role: "user", content: "x" }], [])) {
+      // drain
+    }
+  };
+
+  it("chat: 200 + {error:{...}} nêu đúng lỗi provider, không phải 'no message'", async () => {
+    await withServer(
+      (req, res) => {
+        req.resume();
+        res.writeHead(200, { "Content-Type": "application/json", Connection: "close" });
+        res.end(JSON.stringify({ error: { message: "Internal server error", type: "server_error", code: null } }));
+      },
+      async (port) => {
+        await assert.rejects(
+          () => makeClient(port).chat([{ role: "user", content: "x" }], []),
+          (err) => {
+            assert.ok(err instanceof LlmError);
+            assert.equal(err.status, 200);
+            assert.equal(err.providerFault, true);
+            assert.match(err.message, /Internal server error/);
+            assert.doesNotMatch(err.message, /no message in response/);
+            return true;
+          },
+        );
+      },
+    );
+  });
+
+  it("chat: 200 + choices:[] giữ body trong error để còn chẩn đoán", async () => {
+    await withServer(
+      (req, res) => {
+        req.resume();
+        res.writeHead(200, { "Content-Type": "application/json", Connection: "close" });
+        res.end(JSON.stringify({ choices: [], usage: { prompt_tokens: 0, completion_tokens: 0 } }));
+      },
+      async (port) => {
+        await assert.rejects(
+          () => makeClient(port).chat([{ role: "user", content: "x" }], []),
+          (err) => {
+            assert.ok(err instanceof LlmError);
+            assert.match(err.message, /no message in response/);
+            assert.match(err.message, /choices=0/);
+            assert.match(err.message, /prompt_tokens/);
+            return true;
+          },
+        );
+      },
+    );
+  });
+
+  it("stream: SSE error event nổi lên thành LlmError", async () => {
+    await withServer(
+      (req, res) => {
+        req.resume();
+        res.writeHead(200, { "Content-Type": "text/event-stream", Connection: "close" });
+        res.end(
+          [
+            'data: {"choices":[{"delta":{"role":"assistant"}}]}',
+            "",
+            'data: {"error":{"message":"ANE input pack command buffer failed: Insufficient Memory"}}',
+            "",
+            "data: [DONE]",
+            "",
+          ].join("\n"),
+        );
+      },
+      async (port) => {
+        await assert.rejects(
+          () => drain(makeClient(port)),
+          (err) => {
+            assert.ok(err instanceof LlmError);
+            assert.equal(err.providerFault, true);
+            assert.match(err.message, /Insufficient Memory/);
+            return true;
+          },
+        );
+      },
+    );
+  });
+
+  it("stream: JSON error body thay cho SSE cũng nêu đúng lỗi provider", async () => {
+    await withServer(
+      (req, res) => {
+        req.resume();
+        res.writeHead(200, { "Content-Type": "application/json", Connection: "close" });
+        res.end(JSON.stringify({ error: { message: "Internal server error", type: "server_error" } }));
+      },
+      async (port) => {
+        await assert.rejects(
+          () => drain(makeClient(port)),
+          (err) => {
+            assert.ok(err instanceof LlmError);
+            assert.equal(err.providerFault, true);
+            assert.match(err.message, /Internal server error/);
+            return true;
+          },
+        );
+      },
+    );
+  });
+});
+// ── Context overflow classification ───────────────────────────────────────────
+
+describe("isContextOverflowError", () => {
+  it("LlmError với contextOverflow=true → true", () => {
+    const e = new LlmError("boom", 200, undefined, true);
+    e.contextOverflow = true;
+    assert.equal(isContextOverflowError(e), true);
+  });
+
+  it("LlmError không có flag → false", () => {
+    assert.equal(isContextOverflowError(new LlmError("boom", 200, undefined, true)), false);
+  });
+
+  it("không phải LlmError → false", () => {
+    assert.equal(isContextOverflowError(new Error("x")), false);
+    assert.equal(isContextOverflowError(null), false);
+  });
+});
+
+describe("provider error → overflow flag", () => {
+  it("200 + 'Internal server error' → contextOverflow=true", async () => {
+    const server = createServer((req, res) => {
+      req.resume();
+      res.writeHead(200, { "Content-Type": "application/json", Connection: "close" });
+      res.end(JSON.stringify({ error: { message: "Internal server error", type: "server_error" } }));
+    });
+    await new Promise((res) => server.listen(0, "127.0.0.1", res));
+    try {
+      await assert.rejects(
+        () => makeClient(server.address().port).chat([{ role: "user", content: "x" }], []),
+        (err) => {
+          assert.ok(err instanceof LlmError);
+          assert.equal(err.contextOverflow, true);
+          return true;
+        },
+      );
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise((res) => server.close(res));
+    }
+  });
+
+  it("SSE 'Insufficient Memory' → contextOverflow=true", async () => {
+    const server = createServer((req, res) => {
+      req.resume();
+      res.writeHead(200, { "Content-Type": "text/event-stream", Connection: "close" });
+      res.end([
+        'data: {"error":{"message":"ANE input pack command buffer failed: Insufficient Memory"}}',
+        "",
+        "data: [DONE]",
+        "",
+      ].join("\n"));
+    });
+    await new Promise((res) => server.listen(0, "127.0.0.1", res));
+    try {
+      await assert.rejects(
+        () => (async () => { for await (const _ of makeClient(server.address().port).streamChat([{ role: "user", content: "x" }], [])) {} })(),
+        (err) => {
+          assert.ok(err instanceof LlmError);
+          assert.equal(err.contextOverflow, true);
+          return true;
+        },
+      );
     } finally {
       server.closeAllConnections?.();
       await new Promise((res) => server.close(res));

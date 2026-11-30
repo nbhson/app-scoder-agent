@@ -769,6 +769,17 @@ export class Agent {
     }
   }
 
+  /**
+   * Learn the engine's real (smaller) context window from a rejected prompt.
+   * Mirrors applyContextProbe's bookkeeping so a later model swap drops it
+   * again (P0-5) — the value is only valid for the engine that produced it.
+   */
+  private learnContextWindow(tokens: number): void {
+    if (!Number.isFinite(tokens) || tokens <= 0) return;
+    this.config.contextWindow = tokens;
+    this.probedWindow = tokens;
+  }
+
   private recordLlmUsage(usage: ChatResult["usage"]): void {
     if (!usage) return;
     const input = usage.prompt_tokens ?? 0;
@@ -1006,6 +1017,11 @@ export class Agent {
           };
         }
       }
+      // Provider-reported failures (an error payload inside HTTP 200, engine
+      // out-of-memory, …) are not streaming quirks: retrying non-streaming
+      // resends the SAME oversized prompt and fails identically, after paying
+      // the whole prefill a second time.
+      if (err instanceof LlmError && err.providerFault) throw err;
       if (err instanceof LlmError && !this.streamFallbackWarned) {
         this.streamFallbackWarned = true;
         this.reporter.warn(`streaming unavailable (${(err as Error).message.slice(0, 120)}) — falling back to non-streaming`);
@@ -1742,6 +1758,7 @@ export class Agent {
       fixedPromptSource: () => this.fixedPromptSource(),
       emit: (event) => this.emit(event),
       emitContextEvent: (force) => this.emitContextEvent(force),
+      learnContextWindow: (tokens) => this.learnContextWindow(tokens),
       toolExecutor: () => this.toolExecutor(),
       verifyAll: (command) => this.verifyAll(command),
       selfReviewGate: () => this.selfReviewGate(),

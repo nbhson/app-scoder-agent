@@ -184,13 +184,72 @@ export interface StreamChunk {
 export class LlmError extends Error {
   status?: number;
   retryAfterMs?: number;
+  /**
+   * The provider itself reported the failure (an `error` payload carried by an
+   * HTTP 200 or an SSE `error` event) rather than the transport failing.
+   * Retrying the same oversized prompt non-streaming hits the same wall.
+   */
+  providerFault?: boolean;
+  /**
+   * Heuristic: the prompt was too large for the engine's REAL context window.
+   * Local engines report this as "Insufficient Memory" / OOM rather than a
+   * clean 4xx; some gateways answer with a generic 200 error payload.
+   */
+  contextOverflow?: boolean;
 
-  constructor(message: string, status?: number, retryAfterMs?: number) {
+  constructor(message: string, status?: number, retryAfterMs?: number, providerFault?: boolean) {
     super(message);
     this.name = "LlmError";
     if (status !== undefined) this.status = status;
     if (retryAfterMs !== undefined) this.retryAfterMs = retryAfterMs;
+    if (providerFault !== undefined) this.providerFault = providerFault;
   }
+}
+
+/** Patterns that indicate the engine ran out of context memory / window. */
+const CONTEXT_OVERFLOW_RX =
+  /context (length|window)|maximum context|too many tokens|prompt is too long|exceeds the available context|reduce the length|insufficient memory|out of memory|outofmemory|kIOGPUCommandBuffer|ANE input pack|input pack command buffer/i;
+
+/** True when `err` looks like a context-window / memory overflow. */
+export function isContextOverflowError(err: unknown): boolean {
+  return err instanceof LlmError && err.contextOverflow === true;
+}
+
+/**
+ * Engines behind an OpenAI-compatible gateway sometimes report a failure
+ * INSIDE a successful response: `{"error":{...}}` for non-streaming and
+ * `data: {"error":{...}}` mid-SSE. The common trigger is a prompt larger than
+ * the engine's REAL context window (llama.cpp/Metal dies with "Insufficient
+ * Memory" while still answering HTTP 200). Without this, the client only sees
+ * "no choices" and reports the useless "LLM API returned no message in
+ * response" — hiding both the cause and the provider's message.
+ */
+function providerErrorText(body: unknown): string | null {
+  if (!body || typeof body !== "object") return null;
+  const err = (body as { error?: unknown }).error;
+  if (err == null) return null;
+  if (typeof err === "string") return err.trim() || null;
+  if (typeof err !== "object") return String(err);
+  const { message, type, code } = err as { message?: unknown; type?: unknown; code?: unknown };
+  const text = [message, type, code]
+    .filter((v): v is string => typeof v === "string" && v.trim() !== "")
+    .join(" · ");
+  return text || "provider returned an unspecified error";
+}
+
+/** Build the error for a provider-reported failure inside a 200 response. */
+function providerFaultError(text: string, url: string, status: number): LlmError {
+  const err = new LlmError(
+    `LLM API error ${status} at ${url}: ${redactSecrets(text).slice(0, 500)}` +
+      " (provider error payload in an HTTP 200 response — with local engines this usually means the prompt exceeds the real context window / the engine ran out of memory)",
+    status,
+    undefined,
+    true,
+  );
+  // The provider's message is the ground truth; a generic "Internal server
+  // error" with HTTP 200 is treated as overflow too (NexGate/llama.cpp/Metal).
+  err.contextOverflow = CONTEXT_OVERFLOW_RX.test(text) || (status === 200 && /internal server error/i.test(text));
+  return err;
 }
 
 /** Build an LlmError from a failed Response, carrying status + Retry-After. */
@@ -208,6 +267,7 @@ async function toLlmError(res: Response, url: string): Promise<LlmError> {
     const sec = Number(retryAfterHeader);
     if (Number.isFinite(sec) && sec > 0) err.retryAfterMs = sec * 1000;
   }
+  err.contextOverflow = CONTEXT_OVERFLOW_RX.test(body);
   return err;
 }
 
@@ -394,15 +454,29 @@ export class LlmClient {
           };
         }>;
         usage?: TokenUsage;
+        error?: unknown;
       };
     } finally {
       cleanup();
     }
 
+    // Some gateways answer an oversized/failed request with HTTP 200 + an
+    // `error` body and zero usage (proxy shows "0 in · 0 out"). Surface the
+    // provider's words instead of the misleading "no message" below.
+    const providerError = providerErrorText(data);
+    if (providerError) throw providerFaultError(providerError, url, res.status);
+
     const choice = data.choices?.[0]?.message as
       | (Record<string, unknown> & { content?: string | null; tool_calls?: Array<{ id?: string; function?: { name?: string; arguments?: string } }> })
       | undefined;
-    if (!choice) throw new LlmError("LLM API returned no message in response");
+    if (!choice) {
+      // Keep the body in the message: an empty `choices` array with no `error`
+      // field is otherwise indistinguishable from a provider bug.
+      throw new LlmError(
+        `LLM API returned no message in response at ${url} (choices=${data.choices?.length ?? "missing"}, body=${redactSecrets(JSON.stringify(data)).slice(0, 300)})`,
+        res.status,
+      );
+    }
 
     // OpenAI-compatible API trả lý do dừng ở SIBLING của message (`choices[0].finish_reason`),
     // không phải trong message. Đọc sai chỗ ⇒ mọi đáp án bị cắt vì hết token
@@ -495,6 +569,30 @@ export class LlmClient {
     // "LLM stream timed out while reading the response".) SIGINT still aborts
     // through the same signal — stopTimer keeps the external listener alive.
     stopTimer();
+
+    // A "stream" answered with JSON is never a stream: either a provider error
+    // payload bubbled up as HTTP 200, or the server ignored `stream:true`.
+    // Reading it here replaces the old cascade — silent empty stream → a
+    // SECOND full non-streaming request → "no message in response" — with one
+    // clear error. Only an explicit JSON content-type is treated this way:
+    // sloppy SSE servers sometimes send text/plain, and those still parse below.
+    if (/^application\/json/i.test(res.headers.get("content-type") ?? "")) {
+      const bodyText = await res.text().catch(() => "");
+      cleanup();
+      let parsed: unknown = null;
+      try {
+        parsed = JSON.parse(bodyText);
+      } catch {
+        // body is not JSON despite the header — report the raw text instead
+      }
+      const providerError = providerErrorText(parsed);
+      if (providerError) throw providerFaultError(providerError, url, res.status);
+      throw new LlmError(
+        `LLM API stream error ${res.status} at ${url}: expected text/event-stream, got JSON: ${redactSecrets(bodyText).slice(0, 300)}`,
+        res.status,
+      );
+    }
+
     const idleTimeoutMs = opts.idleTimeoutMs ?? this.timeoutMs;
     // P-perf: MỘT watchdog interval + timestamp thay vì AbortController +
     // setTimeout + Promise.race + listener per chunk — stream 50 chunk/s từng
@@ -583,12 +681,19 @@ export class LlmClient {
               finish_reason?: string;
             }>;
             usage?: TokenUsage;
+            error?: unknown;
           };
           try {
             chunkData = JSON.parse(json);
           } catch {
             continue; // skip malformed JSON lines
           }
+
+          // Provider-reported failure mid-stream (e.g. the engine ran out of
+          // memory on a long prompt): an `error` payload instead of choices.
+          // Silently ignoring it used to turn this into an empty stream.
+          const streamError = providerErrorText(chunkData);
+          if (streamError) throw providerFaultError(streamError, url, res.status);
 
           // Usage-only final chunk: many providers send usage in a chunk with
           // an empty choices array — must not be skipped.
