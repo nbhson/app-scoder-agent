@@ -3,6 +3,20 @@
 All notable changes to this project are documented in this file.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
 
+## [1.12.1] — 2026-11-30
+
+### Fixed
+
+- **The HARNESS LOG sidebar tab now follows the tail for real** — the LOG tab
+  (⌃B) kept whatever `offset` a previous PgUp / cursor move left behind and
+  never returned, so new events piled up off-screen with no way back and no
+  mouse access. A new run now snaps the view back to the tail; while you are
+  scrolled up the header shows a `↓ N new · G tail` pill (reusing the
+  transcript's `newContentPill`) instead of silently falling behind; and the
+  mouse wheel now drives the log window (3 rows/step) whenever the LOG tab is
+  front — a pager overlay still wins the wheel, and the transcript keeps it
+  otherwise.
+
 ## [1.12.0] — 2026-11-30
 
 ### Added
